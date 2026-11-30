@@ -1,0 +1,6 @@
+{
+  "package_type": "agent_template",
+  "name": "异常 Agent",
+  "description": "监听插单/撤单/缺料/故障，评估受影响订单，触发局部重排，给三个选项交人决策",
+  "persona": {"dir": "./persona"}
+}

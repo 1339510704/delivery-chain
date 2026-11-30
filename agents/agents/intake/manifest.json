@@ -1,0 +1,6 @@
+{
+  "package_type": "agent_template",
+  "name": "接单 Agent",
+  "description": "校验订单，识别急单/大单/新客户，缺字段退回业务员补充",
+  "persona": {"dir": "./persona"}
+}

@@ -1,0 +1,6 @@
+{
+  "package_type": "agent_template",
+  "name": "排程 Agent",
+  "description": "RCCP 粗排找可行窗口 + 细排程排五类瓶颈机台（瓦线/水印/胶印/模切/粘箱），预留插单槽",
+  "persona": {"dir": "./persona"}
+}

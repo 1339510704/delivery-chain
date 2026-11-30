@@ -1,0 +1,12 @@
+{
+  "name": "delivery-chain",
+  "package_type": "agent_group",
+  "description": "纸箱厂供应链交付智能体团队：从订单进入到交期答复，7 个专职专家协同，人在关键节点决策（HOTS），规则从偏差中自演进（RSI）",
+  "display_name": {"zh": "交付链专家团", "en": "Delivery Chain Team"},
+  "display_description": {"zh": "纸箱厂订单交付排程与交期答复", "en": "Paper box order delivery scheduling and promise"},
+  "instruction": "leader 接单后按五步链分派：读单→商务→物料→排产能→出答复。常规单各专家按序自动跑完；遇到超权限、缺料、插单、故障时 leader 汇总选项交人决策（HOTS），人选定后触发局部重排。每次答复与实际偏差由 leader 记录，形成 RSI 优化候选待人工审阅。对外只以交期答复单为准，可签字、可追溯、可重排。",
+  "agents": ["leader", "intake", "business", "pricing", "material", "scheduler", "reply", "exception"],
+  "skills": ["paper-box-scheduling"],
+  "tags": [{"zh": "制造", "en": "Manufacturing"}, {"zh": "供应链", "en": "Supply Chain"}, {"zh": "排程", "en": "Scheduling"}],
+  "quick_inputs": [{"zh": "订单 20261100187 华东食品 5 万只 要求 11/18 交，能不能接、哪天交", "en": "Order 20261100187, 50k boxes, due 11/18, can we accept and when to deliver"}]
+}

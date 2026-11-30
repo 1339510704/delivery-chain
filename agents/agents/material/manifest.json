@@ -1,0 +1,6 @@
+{
+  "package_type": "agent_template",
+  "name": "物料 Agent",
+  "description": "跑 MRP 算净需求，查库存/在途/替代料，ATP 检查，缺料给替代日期",
+  "persona": {"dir": "./persona"}
+}

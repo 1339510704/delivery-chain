@@ -1,0 +1,6 @@
+{
+  "package_type": "agent_template",
+  "name": "商务审批 Agent",
+  "description": "查 MOQ/最低米数/拼单/价格/信用，超限冻结并写审批建议",
+  "persona": {"dir": "./persona"}
+}

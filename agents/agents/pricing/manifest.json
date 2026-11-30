@@ -1,0 +1,6 @@
+{
+  "package_type": "agent_template",
+  "name": "价格 Agent",
+  "description": "核算原纸/工时/损耗/运费，检查毛利底线，输出可接价格",
+  "persona": {"dir": "./persona"}
+}

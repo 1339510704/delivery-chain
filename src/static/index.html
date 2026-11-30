@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>交付链 · 纸箱厂交期答复工作台</title>
+<style>
+  :root{
+    --ink:#1a2332; --muted:#64748b; --line:#e2e8f0; --paper:#ffffff;
+    --bg:#f5f7fa; --brand:#0f766e; --brand-l:#e6f5f2;
+    --amber:#b45309; --amber-l:#fef3c7; --red:#b91c1c; --red-l:#fee2e2;
+    --blue:#1d4ed8; --blue-l:#dbeafe;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6}
+  .top{background:#0f766e;color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+  .top h1{font-size:18px;font-weight:600;letter-spacing:.5px}
+  .top .sub{font-size:12px;opacity:.8}
+  .top .badges{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+  .badge{font-size:11px;padding:3px 9px;border-radius:20px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25)}
+  .wrap{max-width:1440px;margin:0 auto;padding:20px 24px}
+  .toolbar{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:16px;flex-wrap:wrap}
+  .toolbar label{font-weight:600;color:var(--muted)}
+  select,button{font-family:inherit;font-size:14px;padding:8px 14px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);cursor:pointer}
+  select{min-width:260px}
+  button.primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
+  button.primary:hover{background:#0b5f59}
+  button:hover{opacity:.88}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .card .hd{padding:12px 16px;border-bottom:1px solid var(--line);font-weight:600;display:flex;align-items:center;gap:8px;background:#fafbfc}
+  .card .hd .dot{width:8px;height:8px;border-radius:50%;background:var(--brand)}
+  .card .bd{padding:16px}
+  /* Agent 消息流 */
+  .flow{max-height:640px;overflow-y:auto}
+  .msg{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .msg:last-child{border-bottom:none}
+  .agent{flex:0 0 62px;font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-l);border-radius:6px;padding:3px 6px;text-align:center;height:fit-content}
+  .msg .body{flex:1;min-width:0}
+  .msg .action{font-size:12px;color:var(--muted);margin-bottom:2px}
+  .msg .result{font-size:13px;word-break:break-word}
+  /* 答复单 */
+  .promise{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+  .datebox{border:1px solid var(--line);border-radius:9px;padding:12px;text-align:center;background:#fafbfc}
+  .datebox .t{font-size:12px;color:var(--muted)}
+  .datebox .v{font-size:22px;font-weight:700;color:var(--ink);margin-top:2px}
+  .datebox.main{border-color:var(--brand);background:var(--brand-l)}
+  .datebox.main .v{color:var(--brand)}
+  .conf{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .conf .bar{flex:1;height:10px;border-radius:6px;background:#e2e8f0;overflow:hidden}
+  .conf .bar i{display:block;height:100%;background:var(--brand);border-radius:6px;transition:width .6s}
+  .conf .num{font-weight:700;color:var(--brand)}
+  .sec-title{font-size:13px;font-weight:600;margin:14px 0 6px;display:flex;align-items:center;gap:6px}
+  .sec-title:before{content:"";width:3px;height:14px;background:var(--brand);border-radius:2px}
+  ul.list{list-style:none;padding-left:0}
+  ul.list li{position:relative;padding-left:18px;margin:4px 0;font-size:13px;color:#334155}
+  ul.list li:before{content:"·";position:absolute;left:6px;color:var(--brand);font-weight:700}
+  .tags{display:flex;flex-wrap:wrap;gap:6px}
+  .tag{font-size:12px;padding:3px 9px;border-radius:5px;background:var(--blue-l);color:var(--blue)}
+  .tag.warn{background:var(--amber-l);color:var(--amber)}
+  /* 甘特图 */
+  .gantt{margin-top:6px}
+  .gantt-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px}
+  .gantt-row .name{width:48px;color:var(--muted);text-align:right}
+  .gantt-track{flex:1;background:#f1f5f9;border-radius:4px;height:22px;position:relative;overflow:hidden}
+  .gantt-bar{position:absolute;top:2px;height:18px;border-radius:3px;background:var(--brand);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+  .gantt-bar.other{background:#94a3b8}
+  /* HOTS */
+  .hots{margin-top:16px;border:1px solid var(--amber);border-radius:10px;overflow:hidden}
+  .hots .hd{background:var(--amber-l);color:var(--amber);border-bottom:1px solid #fcd34d}
+  .hots .hd .dot{background:var(--amber)}
+  .options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .opt{border:1px solid var(--line);border-radius:8px;padding:12px;cursor:pointer;transition:.15s}
+  .opt:hover{border-color:var(--amber);background:#fffbeb}
+  .opt.sel{border-color:var(--amber);background:#fffbeb;box-shadow:0 0 0 2px rgba(180,83,9,.12)}
+  .opt .lbl{font-weight:600;margin-bottom:4px}
+  .opt .cost{font-size:12px;color:var(--red)}
+  .opt .imp{font-size:12px;color:var(--muted)}
+  .decision{margin-top:12px;padding:12px;background:var(--brand-l);border-radius:8px;border-left:4px solid var(--brand)}
+  /* RSI */
+  .rsi{margin-top:16px;border:1px solid var(--blue);border-radius:10px;overflow:hidden}
+  .rsi .hd{background:var(--blue-l);color:var(--blue);border-bottom:1px solid #bfdbfe}
+  .rsi .hd .dot{background:var(--blue)}
+  .sig{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13px;gap:10px}
+  .sig:last-child{border-bottom:none}
+  .sig .st{font-size:11px;padding:2px 8px;border-radius:12px;white-space:nowrap}
+  .st.pending{background:var(--amber-l);color:var(--amber)}
+  .st.candidate{background:var(--blue-l);color:var(--blue)}
+  .st.approved{background:var(--brand-l);color:var(--brand)}
+  .sig button{padding:4px 10px;font-size:12px;background:var(--brand);color:#fff;border-color:var(--brand)}
+  .delta{font-size:12px;color:var(--red)}
+  .empty{color:var(--muted);font-size:13px;padding:8px 0}
+  .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:22px;padding-bottom:20px}
+  .hidden{display:none}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.promise{grid-template-columns:repeat(3,1fr)}.options{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div>
+    <h1>交付链 · 交期答复工作台</h1>
+    <div class="sub">纸箱厂销售问交期：Agent 协同 → 交期承诺 → 人在回路决策 → 偏差自演进</div>
+  </div>
+  <div class="badges" id="badges"></div>
+</div>
+
+<div class="wrap">
+  <div class="toolbar">
+    <label>选择询单</label>
+    <select id="orderSel"></select>
+    <button class="primary" id="btnCalc">生成交期答复单</button>
+    <span style="color:var(--muted);font-size:12px" id="hint">选择订单后点击生成，查看 7+1 Agent 的完整协同过程</span>
+  </div>
+
+  <div class="grid">
+    <!-- 左：Agent 协同流 -->
+    <div class="card">
+      <div class="hd"><span class="dot"></span>Agent 协同消息流 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--muted)" id="flowCount"></span></div>
+      <div class="bd flow" id="flow"><div class="empty">尚未生成答复单</div></div>
+    </div>
+
+    <!-- 右：答复单 + HOTS + RSI -->
+    <div>
+      <div class="card">
+        <div class="hd"><span class="dot"></span>交期答复单 <span id="orderMeta" style="margin-left:auto;font-weight:400;font-size:12px;color:var(--muted)"></span></div>
+        <div class="bd" id="promiseBody">
+          <div class="empty">点击「生成交期答复单」查看结果</div>
+        </div>
+      </div>
+
+      <div class="card hots">
+        <div class="hd"><span class="dot"></span>HOTS · 人在回路决策时刻 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--amber)">插单场景</span></div>
+        <div class="bd" id="hotsBody">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:8px">模拟一张急单插入，异常 Agent 给出影响范围与三个选项，由计划专员选择。</div>
+          <button id="btnInsert">模拟急单插入</button>
+          <div id="hotsResult" style="margin-top:12px"></div>
+        </div>
+      </div>
+
+      <div class="card rsi">
+        <div class="hd"><span class="dot"></span>RSI · 自演进闭环 <span id="rsiStorage" style="margin-left:auto;font-weight:400;font-size:12px;color:var(--blue)"></span></div>
+        <div class="bd" id="rsiBody">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            <button id="btnDetect">识别偏差信号 → 生成优化候选</button>
+            <button id="btnRsiRefresh" style="font-size:12px">刷新</button>
+          </div>
+          <div id="rsiList"><div class="empty">加载中…</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">交付链 · openJiuwen 智能体创新大赛复赛 Demo · Apache-2.0</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let selectedOption = null;
+let orderList = [];
+
+function fmtD(s){ return s ? s.slice(5).replace('-','/') : '-' }
+
+async function api(url, opts={}){
+  const r = await fetch(url, opts);
+  const j = await r.json();
+  if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+  return j;
+}
+function post(url, data){
+  return api(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data||{})});
+}
+
+async function loadStatus(){
+  try{
+    const s = await api('/api/status');
+    const o = s.openJiuwen;
+    $('badges').innerHTML = ['agent_memory','agent_protocol','jiuwenswarm']
+      .map(k=>`<span class="badge">${k}: ${o[k]?'已接入':'本地兜底'}</span>`).join('');
+  }catch(e){}
+}
+
+async function loadOrders(){
+  orderList = await api('/api/orders');
+  $('orderSel').innerHTML = orderList.map(o=>
+    `<option value="${o.id}">${o.id} · ${o.customer} · ${o.qty.toLocaleString()}只 · ${o.status==='new'?'询单':'已确认'}</option>`
+  ).join('');
+  const q = orderList.find(o=>o.status==='new');
+  if(q) $('orderSel').value = q.id;
+}
+
+async function calc(){
+  $('btnCalc').disabled = true;
+  $('hint').textContent = '计算中…';
+  try{
+    const r = await post('/api/order', {order_id: $('orderSel').value});
+    renderFlow(r.flow);
+    renderPromise(r);
+  }catch(e){
+    $('hint').textContent = '出错：'+e.message;
+  }finally{
+    $('btnCalc').disabled = false;
+    $('hint').textContent = '选择订单后点击生成，查看 7+1 Agent 的完整协同过程';
+  }
+}
+
+function renderFlow(flow){
+  $('flowCount').textContent = flow.length + ' 条消息';
+  $('flow').innerHTML = flow.map((m,i)=>`
+    <div class="msg">
+      <div class="agent">${m.agent}</div>
+      <div class="body"><div class="action">${i+1}. ${m.action}</div><div class="result">${m.result}</div></div>
+    </div>`).join('');
+  $('flow').scrollTop = 0;
+}
+
+function renderPromise(r){
+  const o = r.order, p = r.promise;
+  $('orderMeta').textContent = `${o.customer}｜${o.product}｜${o.qty.toLocaleString()}只`;
+  const maxDay = Math.max(...r.gantt.map(g=>g.day), '2026-11-20');
+  const days = [...new Set(r.gantt.map(g=>g.day))].sort();
+  const ganttRows = [...new Set(r.gantt.map(g=>g.resource))].map(res=>{
+    const items = r.gantt.filter(g=>g.resource===res);
+    const bars = items.map(g=>{
+      const idx = days.indexOf(g.day);
+      const left = days.length>1 ? (idx/(days.length))*100 : 0;
+      const w = days.length>1 ? (1/days.length)*100 : 100;
+      const mine = g.order_id===o.id;
+      return `<div class="gantt-bar ${mine?'':'other'}" style="left:${left}%;width:${w}%;" title="${g.day} ${g.order_id} ${g.minutes}分钟">${fmtD(g.day)}</div>`;
+    }).join('');
+    return `<div class="gantt-row"><div class="name">${res}</div><div class="gantt-track">${bars}</div></div>`;
+  }).join('');
+  const load = Object.entries(r.load_ratios).map(([k,v])=>`${k}:${(v*100).toFixed(0)}%`).join('  ');
+
+  $('promiseBody').innerHTML = `
+    <div class="promise">
+      <div class="datebox"><div class="t">最早</div><div class="v">${fmtD(p.earliest)}</div></div>
+      <div class="datebox main"><div class="t">最可能</div><div class="v">${fmtD(p.likely)}</div></div>
+      <div class="datebox"><div class="t">最晚</div><div class="v">${fmtD(p.latest)}</div></div>
+    </div>
+    <div class="conf">
+      <span style="font-size:13px;color:var(--muted)">把握度</span>
+      <div class="bar"><i style="width:${p.confidence*100}%"></i></div>
+      <span class="num">${(p.confidence*100).toFixed(0)}%</span>
+      <span style="font-size:12px;color:var(--muted)">瓶颈负荷 ${load}</span>
+    </div>
+    <div class="sec-title">前提条件</div>
+    <ul class="list">${p.conditions.map(c=>`<li>${c}</li>`).join('')}</ul>
+    <div class="sec-title">触发重排条件</div>
+    <ul class="list">${p.triggers.map(c=>`<li>${c}</li>`).join('')}</ul>
+    <div class="sec-title">风险项</div>
+    <div class="tags">${p.risks.map(c=>`<span class="tag warn">${c}</span>`).join('')||'<span class="empty">无</span>'}</div>
+    <div class="sec-title">瓶颈资源排程</div>
+    <div class="gantt">${ganttRows||'<div class="empty">无排程数据</div>'}</div>
+  `;
+}
+
+async function doInsert(){
+  const r = await post('/api/insert', {rush_order_id:'20261100190'});
+  selectedOption = null;
+  $('hotsResult').innerHTML = `
+    <div style="font-size:13px">急单 <b>${r.rush_order}</b> 插入，影响 ${r.affected_orders.length} 张已确认订单：</div>
+    <ul class="list" style="margin:6px 0 10px">${r.affected_orders.map(o=>`<li>${o.id} · ${o.customer} · ${o.qty.toLocaleString()}只</li>`).join('')}</ul>
+    <div class="options">
+      ${r.options.map(o=>`<div class="opt" data-id="${o.id}">
+        <div class="lbl">${o.label}</div><div class="cost">${o.cost}</div><div class="imp">${o.impact}</div></div>`).join('')}
+    </div>
+    <div style="margin-top:12px"><button class="primary" id="btnDecide" disabled>确认选择 → 生成 V2 答复单</button></div>
+    <div id="decisionBox"></div>
+  `;
+  document.querySelectorAll('.opt').forEach(el=>el.onclick=()=>{
+    document.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));
+    el.classList.add('sel');
+    selectedOption = el.dataset.id;
+    $('btnDecide').disabled = false;
+  });
+  $('btnDecide').onclick = async ()=>{
+    const d = await post('/api/decide', {option_id:selectedOption});
+    $('decisionBox').innerHTML = `<div class="decision"><b>${d.action}</b>：${d.result}<br>
+      <span style="font-size:12px;color:var(--muted)">决策记录 ${d.decision_id} · 已写入可追溯日志</span></div>`;
+  };
+}
+
+async function loadRsi(){
+  const r = await api('/api/rsi/signals');
+  $('rsiStorage').textContent = '存储：' + r.storage;
+  const stName = {pending:'待识别',candidate:'候选',approved:'已生效'};
+  $('rsiList').innerHTML = `
+    <div class="sec-title">偏差信号</div>
+    ${r.signals.map(s=>`<div class="sig"><span>${s.pattern}｜${s.scenario}
+      <span class="delta">把握度 ${(s.conf_before*100).toFixed(0)}% → ${(s.conf_after*100).toFixed(0)}%，延迟 ${s.delay_days} 天</span></span>
+      <span class="st ${s.status}">${stName[s.status]||s.status}</span></div>`).join('')||'<div class="empty">无信号</div>'}
+    <div class="sec-title">优化候选</div>
+    ${r.candidates.map(c=>`<div class="sig"><span>${c.rule}</span>
+      <span>${c.status==='pending'?`<button data-cid="${c.id}" class="approveBtn">审阅通过 → 生效</button>`:`<span class="st ${c.status}">${stName[c.status]||c.status}</span>`}</span></div>`).join('')||'<div class="empty">点上方按钮生成候选</div>'}
+    <div class="sec-title">已生效规则</div>
+    ${r.active_rules.map(x=>`<div class="sig"><span>${x.rule_text}</span><span class="st approved">生效中</span></div>`).join('')||'<div class="empty">暂无</div>'}
+  `;
+  document.querySelectorAll('.approveBtn').forEach(b=>b.onclick=async()=>{
+    await post('/api/rsi/approve', {candidate_id:b.dataset.cid});
+    await loadRsi();
+  });
+}
+
+$('btnCalc').onclick = calc;
+$('btnInsert').onclick = doInsert;
+$('btnDetect').onclick = async()=>{ await post('/api/rsi/detect',{}); await loadRsi(); };
+$('btnRsiRefresh').onclick = loadRsi;
+
+(async function init(){
+  await loadStatus();
+  await loadOrders();
+  await loadRsi();
+  await calc();
+})();
+</script>
+</body>
+</html>

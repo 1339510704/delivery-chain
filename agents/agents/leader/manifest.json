@@ -1,0 +1,6 @@
+{
+  "package_type": "agent_template",
+  "name": "总管 Agent",
+  "description": "编排 7 个专家，处理跨角色冲突，关键节点升级给人（HOTS），记录偏差驱动 RSI 自演进",
+  "persona": {"dir": "./persona"}
+}

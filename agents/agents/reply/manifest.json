@@ -1,0 +1,6 @@
+{
+  "package_type": "agent_template",
+  "name": "答复 Agent",
+  "description": "把排程结果写成交期答复单：最早/最可能/最晚 + 把握度 + 前提条件，规则内自动回",
+  "persona": {"dir": "./persona"}
+}
