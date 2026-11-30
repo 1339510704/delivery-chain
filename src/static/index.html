@@ -130,11 +130,17 @@
       </div>
 
       <div class="card hots">
-        <div class="hd"><span class="dot"></span>HOTS · 人在回路决策时刻 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--amber)">插单场景</span></div>
+        <div class="hd"><span class="dot"></span>HOTS · 人在回路决策时刻 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--amber)">三个决策节点</span></div>
         <div class="bd" id="hotsBody">
-          <div style="font-size:13px;color:var(--muted);margin-bottom:8px">模拟一张急单插入，异常 Agent 给出影响范围与三个选项，由计划专员选择。</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:8px">节点1 插单：异常 Agent 给出影响范围与三个选项，由计划专员选择。</div>
           <button id="btnInsert">模拟急单插入</button>
           <div id="hotsResult" style="margin-top:12px"></div>
+          <div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)">
+            <div style="font-size:13px;color:var(--muted);margin-bottom:6px">节点2 缺料确认 / 节点3 故障恢复：</div>
+            <button id="btnSub" style="font-size:12px">确认替代料 120g→140g</button>
+            <button id="btnRec" style="font-size:12px">确认夜班补产</button>
+            <div id="hotsOther" style="margin-top:8px"></div>
+          </div>
         </div>
       </div>
 
@@ -175,8 +181,12 @@ async function loadStatus(){
   try{
     const s = await api('/api/status');
     const o = s.openJiuwen;
-    $('badges').innerHTML = ['agent_memory','agent_protocol','jiuwenswarm']
-      .map(k=>`<span class="badge">${k}: ${o[k]?'已接入':'本地兜底'}</span>`).join('');
+    const names = {agent_core:'agent-core',agent_memory:'agent-memory',jiuwenswarm:'JiuwenSwarm',
+      agent_protocol:'agent-protocol',agent_gateway:'agent-gateway',skillhub:'SkillHub'};
+    $('badges').innerHTML = Object.keys(names)
+      .map(k=>{const v=o[k]||{};const real=v.mode==='real_sdk';
+        return `<span class="badge" title="${v.detail||''}">${names[k]}: ${real?'✓ 真实SDK':'本地兜底'}</span>`})
+      .join('') + `<span class="badge">真实组件 ${s.real_components}/6</span>`;
   }catch(e){}
 }
 
@@ -276,14 +286,22 @@ async function doInsert(){
   });
   $('btnDecide').onclick = async ()=>{
     const d = await post('/api/decide', {option_id:selectedOption});
+    const v1=d.promise_v1, v2=d.promise_v2;
+    const diff = v2 ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+      <b>交期答复单版本对比</b><br>
+      <span style="font-size:12px">V1 ${fmtD(v1.earliest)}/${fmtD(v1.likely)}/${fmtD(v1.latest)} · 把握度 ${(v1.confidence*100).toFixed(0)}%</span><br>
+      <span style="font-size:12px;color:var(--blue)">V2 ${fmtD(v2.earliest)}/${fmtD(v2.likely)}/${fmtD(v2.latest)} · 把握度 ${(v2.confidence*100).toFixed(0)}%</span><br>
+      <span style="font-size:12px;color:var(--muted)">${v2.version_note||''}</span></div>` : '';
     $('decisionBox').innerHTML = `<div class="decision"><b>${d.action}</b>：${d.result}<br>
-      <span style="font-size:12px;color:var(--muted)">决策记录 ${d.decision_id} · 已写入可追溯日志</span></div>`;
+      ${diff}
+      <span style="font-size:12px;color:var(--muted)">决策记录 ${d.decision_id} · MCP 工具调用 ${Object.keys(d.mcp_calls||{}).length} 次 · 审计可回放</span></div>`;
   };
 }
 
 async function loadRsi(){
   const r = await api('/api/rsi/signals');
-  $('rsiStorage').textContent = '存储：' + r.storage;
+  const hits = (r.memory_hits||[]).length;
+  $('rsiStorage').textContent = '存储：' + r.storage + (hits?` · 混合检索命中 ${hits} 条`:'');
   const stName = {pending:'待识别',candidate:'候选',approved:'已生效'};
   $('rsiList').innerHTML = `
     <div class="sec-title">偏差信号</div>
@@ -304,6 +322,16 @@ async function loadRsi(){
 
 $('btnCalc').onclick = calc;
 $('btnInsert').onclick = doInsert;
+$('btnSub').onclick = async ()=>{
+  const d = await post('/api/hots/confirm_substitute',{approved:true});
+  $('hotsOther').innerHTML = `<div class="decision"><b>节点2 · 缺料确认</b>：${d.result}<br>
+    <span style="font-size:12px;color:var(--muted)">决策 ${d.decision_id} · 替代料 ${d.material}</span></div>`;
+};
+$('btnRec').onclick = async ()=>{
+  const d = await post('/api/hots/apply_recovery',{approved:true,plan:'night_shift'});
+  $('hotsOther').innerHTML = `<div class="decision"><b>节点3 · 故障恢复</b>：${d.result}<br>
+    <span style="font-size:12px;color:var(--muted)">决策 ${d.decision_id} · 夜班补产方案已审计</span></div>`;
+};
 $('btnDetect').onclick = async()=>{ await post('/api/rsi/detect',{}); await loadRsi(); };
 $('btnRsiRefresh').onclick = loadRsi;
 

@@ -19,7 +19,8 @@ def _add_workdays(d: date, n: int) -> date:
     return d
 
 def build_promise(order: Order, entries: List[ScheduleEntry],
-                  ops: Dict[str, List[Op]], week_start: date) -> PromiseCard:
+                  ops: Dict[str, List[Op]], week_start: date,
+                  active_rules: Optional[List[str]] = None) -> PromiseCard:
     mine = [e for e in entries if e.order_id == order.id]
     if not mine:
         raise ValueError(f"订单 {order.id} 没有排上，无法答复")
@@ -36,6 +37,20 @@ def build_promise(order: Order, entries: List[ScheduleEntry],
         risks.append("插单槽仅 8%，急单集中时可能占用")
 
     confidence = max(0.55, 0.95 - 0.10 * len(risks))
+    # RSI SkillCallOperator：生效规则在每次答复时自动合并（对应方案 5.1 on_before_call）
+    rule_notes: List[str] = []
+    seen_rules = set()
+    for rule in active_rules or []:
+        # 相同规则只生效一次（EvolutionStore 可能累积多版本同内容规则）
+        if rule in seen_rules:
+            continue
+        seen_rules.add(rule)
+        # 替代料场景：订单使用多层瓦楞原纸（B/C楞均存在替代克重方案）
+        is_substitute_scenario = bool(order.material) and "+" in order.material
+        if "替代料" in rule and "8%" in rule and is_substitute_scenario:
+            confidence = max(0.55, confidence - 0.08)
+            rule_notes.append(f"RSI规则生效：{rule}（把握度 -8%）")
+    confidence = round(confidence, 2)
     buffer_days = 1 if confidence >= 0.80 else 0
     earliest = finish.date()
     if buffer_days:
@@ -59,5 +74,6 @@ def build_promise(order: Order, entries: List[ScheduleEntry],
         order_id=order.id, customer=order.customer,
         earliest=earliest, likely=finish.date(), latest=latest,
         confidence=round(confidence, 2),
-        conditions=conditions, triggers=triggers, risks=risks, schedule=mine,
+        conditions=conditions + rule_notes, triggers=triggers,
+        risks=risks + rule_notes, schedule=mine,
     )

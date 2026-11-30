@@ -15,6 +15,9 @@ python src/app.py
 
 # 3. 浏览器打开
 http://localhost:5000
+
+# 4.（可选）外部系统对接：MCP Server
+python src/mcp_server.py       # http://localhost:5001/mcp
 ```
 
 命令行版本（不启动 Web 服务）：
@@ -33,7 +36,9 @@ python run_demo.py --selftest
 |---|---|
 | 选择询单 → 生成交期答复单 | 左侧 7+1 Agent 协同消息流；右侧最早/最可能/最晚、把握度、前提条件、触发条件、风险项、瓶颈机台甘特图 |
 | HOTS 人在回路决策 | 点「模拟急单插入」，异常 Agent 给出影响范围和三个选项（加价保交期／降级排队／拒单），计划专员选择后生成 V2 答复单 |
-| RSI 自演进闭环 | 识别偏差信号 → 生成优化候选 → 审阅通过生效，规则落 SQLite，全程可追溯 |
+| HOTS 节点2/3 | 「确认替代料」「确认夜班补产」，覆盖缺料与故障恢复场景 |
+| RSI 自演进闭环 | 识别偏差信号 → 生成优化候选 → 审阅通过生效，规则写入 `evolutions.json` 并**真实影响把握度计算**（扣 8%），全程可追溯 |
+| 外部系统对接 | `src/mcp_server.py` 提供标准 MCP 端点，ERP/CRM/外部 Agent 可直接调 3 个业务工具 |
 
 ## 架构
 
@@ -53,16 +58,28 @@ python run_demo.py --selftest
 
 ## openJiuwen 生态使用
 
-| 组件 | 仓库 | 本项目用法 |
-|---|---|---|
-| JiuwenSwarm | jiuwenswarm | 7+1 Agent 编排、Skill 调用钩子 |
-| agent-memory | agent-memory | RSI 偏差信号存储与混合检索 |
-| agent-protocol | agent-protocol | MCP 工具 check_window / commit_order / check_load |
-| agent-gateway | agent-gateway | Web Channel 接入 |
-| SkillHub | skillhub | paper-box-scheduling 技能包发布复用 |
-| agent-core | agent-core | Agent SDK 运行时 |
+| 组件 | 仓库 | 本项目用法 | 当前模式 |
+|---|---|---|---|
+| agent-core | agent-core | `ToolCard + LocalFunction` 定义并 `invoke()` 调用 3 个业务工具 | **real_sdk** |
+| agent-memory | agent-memory | `jiuwen_memory` 的 `add/search`，关键词+向量混合检索偏差信号 | **real_sdk** |
+| JiuwenSwarm | jiuwenswarm | 7+1 Agent 团队契约、SKILL.md 规范加载 | **real_sdk** |
+| agent-protocol | agent-protocol | MCP 工具调用协议，`mcp_server.py` 对外暴露标准端点 | **real_sdk** |
+| agent-gateway | agent-gateway | Web Channel 的 E2A 消息封装（完整服务需 AgentServer） | local_fallback（契约层） |
+| SkillHub | skillhub | SKILL.md frontmatter 规范校验（完整 Hub 需 MySQL+MinIO） | local_fallback（规范层） |
 
-组件未安装时由本地实现兜底，接口保持不变，Demo 单机可跑。
+`/api/status` 如实报告每个组件的真实模式（`real_sdk` / `local_fallback`），不虚报。
+组件缺失时自动降级到本地实现，Demo 单机可跑，接口不变。详见 `docs/外部系统对接指南.md`。
+
+## 测试
+
+```bash
+# 91 项端到端测试（需服务在 5000 端口运行），覆盖：
+# 组件状态 / 多订单答复 / 3 个 HOTS 决策分支 / V2 答复单 /
+# RSI 全流程 / MCP 真实调用 / 异常场景 / 业务规则符合性
+python tests/test_suite.py
+```
+
+独立验证脚本在 `tests/` 目录。
 
 ## 目录结构
 

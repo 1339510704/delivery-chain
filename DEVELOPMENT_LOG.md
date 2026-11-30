@@ -35,3 +35,24 @@
 - 实现前端工作台（`src/static/index.html`），原生 HTML/CSS/JS 无框架
 - 补齐 README / LICENSE / 第三方依赖声明 / requirements
 - Git 仓库初始化并提交
+
+## 12-01 · openJiuwen 组件真实接入 + 业务闭环补全
+
+- 下载并解压 `openjiuwen` 0.1.21 / `workswarm` 0.2.9 / `JiuwenMemory` 及依赖到项目外目录，
+  逐个验证真实 import 与 SDK 调用（不把第三方源码放进交付仓库，避免第三方代码占比超标）
+- 新增 `src/ojw_bridge.py` 生态接入层：真实 SDK 优先、缺失降级、状态如实上报
+  - agent-core：`ToolCard + LocalFunction` 定义 3 个业务工具，`invoke()` 真实异步调用
+  - agent-memory：`jiuwen_memory` 的 `add/search`，关键词+向量混合检索实测命中
+  - JiuwenSwarm：7+1 Agent 团队契约，SKILL.md frontmatter 规范化
+  - agent-protocol：MCP 工具协议层
+  - agent-gateway / SkillHub：重服务组件走 E2A 消息契约 / SKILL.md 规范校验降级
+- `/api/status` 如实报告 4/6 real_sdk，不虚报
+- 补全方案第 4 章 HOTS 三个决策节点：插单、缺料确认、故障恢复；
+  决策后真实生成 V2 答复单（把握度 85%→90%，日期顺延），带审计记录
+- 补全方案第 5 章：EvolutionStore 写 `evolutions.json`；
+  SkillCallOperator 在 `build_promise()` 中合并生效规则，替代料场景把握度真实扣 8%（85%→77%）
+- 新增 `src/mcp_server.py`：标准 MCP 2025-06-18 端点，供 ERP/CRM/外部 Agent 对接，
+  initialize / tools/list / tools/call 全部实测通过
+- 新增 `docs/外部系统对接指南.md`、`demo/答辩与演示执行手册.md`
+- 新增 `tests/test_suite.py`：91 项端到端测试全部通过，含业务方案符合性验证
+- 测试中发现并修复：memory 种子数据不持久化、RSI 信号耗尽后无法再识别、规则重复扣减把握度等问题

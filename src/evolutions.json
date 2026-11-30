@@ -1,0 +1,20 @@
+[
+  {
+    "id": "c58b5959-e751-4652-bfa6-916b831f9259",
+    "signal_id": "400267c6-887a-47f4-9a3e-c3df4c42ed24",
+    "rule_text": "存在替代料时把握度额外扣除 8% 缓冲",
+    "status": "active",
+    "applied_at": 1796058906.433936,
+    "version": 2,
+    "approved_by": "planner"
+  },
+  {
+    "id": "352e63b6-0c44-4d4a-ac65-b6859ed39748",
+    "signal_id": "ab60fb01-a42f-4aaf-98c6-eb5bdc7a004a",
+    "rule_text": "存在替代料时把握度额外扣除 8% 缓冲",
+    "status": "active",
+    "applied_at": 1796058666.0669305,
+    "version": 2,
+    "approved_by": "planner"
+  }
+]
