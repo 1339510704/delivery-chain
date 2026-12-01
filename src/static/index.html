@@ -3,344 +3,428 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>交付链 · 纸箱厂交期答复工作台</title>
-<style>
-  :root{
-    --ink:#1a2332; --muted:#64748b; --line:#e2e8f0; --paper:#ffffff;
-    --bg:#f5f7fa; --brand:#0f766e; --brand-l:#e6f5f2;
-    --amber:#b45309; --amber-l:#fef3c7; --red:#b91c1c; --red-l:#fee2e2;
-    --blue:#1d4ed8; --blue-l:#dbeafe;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:"Microsoft YaHei","PingFang SC",-apple-system,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6}
-  .top{background:#0f766e;color:#fff;padding:14px 24px;display:flex;align-items:center;gap:16px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
-  .top h1{font-size:18px;font-weight:600;letter-spacing:.5px}
-  .top .sub{font-size:12px;opacity:.8}
-  .top .badges{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-  .badge{font-size:11px;padding:3px 9px;border-radius:20px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25)}
-  .wrap{max-width:1440px;margin:0 auto;padding:20px 24px}
-  .toolbar{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:16px;flex-wrap:wrap}
-  .toolbar label{font-weight:600;color:var(--muted)}
-  select,button{font-family:inherit;font-size:14px;padding:8px 14px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;color:var(--ink);cursor:pointer}
-  select{min-width:260px}
-  button.primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
-  button.primary:hover{background:#0b5f59}
-  button:hover{opacity:.88}
-  button:disabled{opacity:.5;cursor:not-allowed}
-  .grid{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
-  .card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .card .hd{padding:12px 16px;border-bottom:1px solid var(--line);font-weight:600;display:flex;align-items:center;gap:8px;background:#fafbfc}
-  .card .hd .dot{width:8px;height:8px;border-radius:50%;background:var(--brand)}
-  .card .bd{padding:16px}
-  /* Agent 消息流 */
-  .flow{max-height:640px;overflow-y:auto}
-  .msg{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)}
-  .msg:last-child{border-bottom:none}
-  .agent{flex:0 0 62px;font-size:12px;font-weight:600;color:var(--brand);background:var(--brand-l);border-radius:6px;padding:3px 6px;text-align:center;height:fit-content}
-  .msg .body{flex:1;min-width:0}
-  .msg .action{font-size:12px;color:var(--muted);margin-bottom:2px}
-  .msg .result{font-size:13px;word-break:break-word}
-  /* 答复单 */
-  .promise{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
-  .datebox{border:1px solid var(--line);border-radius:9px;padding:12px;text-align:center;background:#fafbfc}
-  .datebox .t{font-size:12px;color:var(--muted)}
-  .datebox .v{font-size:22px;font-weight:700;color:var(--ink);margin-top:2px}
-  .datebox.main{border-color:var(--brand);background:var(--brand-l)}
-  .datebox.main .v{color:var(--brand)}
-  .conf{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-  .conf .bar{flex:1;height:10px;border-radius:6px;background:#e2e8f0;overflow:hidden}
-  .conf .bar i{display:block;height:100%;background:var(--brand);border-radius:6px;transition:width .6s}
-  .conf .num{font-weight:700;color:var(--brand)}
-  .sec-title{font-size:13px;font-weight:600;margin:14px 0 6px;display:flex;align-items:center;gap:6px}
-  .sec-title:before{content:"";width:3px;height:14px;background:var(--brand);border-radius:2px}
-  ul.list{list-style:none;padding-left:0}
-  ul.list li{position:relative;padding-left:18px;margin:4px 0;font-size:13px;color:#334155}
-  ul.list li:before{content:"·";position:absolute;left:6px;color:var(--brand);font-weight:700}
-  .tags{display:flex;flex-wrap:wrap;gap:6px}
-  .tag{font-size:12px;padding:3px 9px;border-radius:5px;background:var(--blue-l);color:var(--blue)}
-  .tag.warn{background:var(--amber-l);color:var(--amber)}
-  /* 甘特图 */
-  .gantt{margin-top:6px}
-  .gantt-row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px}
-  .gantt-row .name{width:48px;color:var(--muted);text-align:right}
-  .gantt-track{flex:1;background:#f1f5f9;border-radius:4px;height:22px;position:relative;overflow:hidden}
-  .gantt-bar{position:absolute;top:2px;height:18px;border-radius:3px;background:var(--brand);color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;white-space:nowrap}
-  .gantt-bar.other{background:#94a3b8}
-  /* HOTS */
-  .hots{margin-top:16px;border:1px solid var(--amber);border-radius:10px;overflow:hidden}
-  .hots .hd{background:var(--amber-l);color:var(--amber);border-bottom:1px solid #fcd34d}
-  .hots .hd .dot{background:var(--amber)}
-  .options{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
-  .opt{border:1px solid var(--line);border-radius:8px;padding:12px;cursor:pointer;transition:.15s}
-  .opt:hover{border-color:var(--amber);background:#fffbeb}
-  .opt.sel{border-color:var(--amber);background:#fffbeb;box-shadow:0 0 0 2px rgba(180,83,9,.12)}
-  .opt .lbl{font-weight:600;margin-bottom:4px}
-  .opt .cost{font-size:12px;color:var(--red)}
-  .opt .imp{font-size:12px;color:var(--muted)}
-  .decision{margin-top:12px;padding:12px;background:var(--brand-l);border-radius:8px;border-left:4px solid var(--brand)}
-  /* RSI */
-  .rsi{margin-top:16px;border:1px solid var(--blue);border-radius:10px;overflow:hidden}
-  .rsi .hd{background:var(--blue-l);color:var(--blue);border-bottom:1px solid #bfdbfe}
-  .rsi .hd .dot{background:var(--blue)}
-  .sig{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13px;gap:10px}
-  .sig:last-child{border-bottom:none}
-  .sig .st{font-size:11px;padding:2px 8px;border-radius:12px;white-space:nowrap}
-  .st.pending{background:var(--amber-l);color:var(--amber)}
-  .st.candidate{background:var(--blue-l);color:var(--blue)}
-  .st.approved{background:var(--brand-l);color:var(--brand)}
-  .sig button{padding:4px 10px;font-size:12px;background:var(--brand);color:#fff;border-color:var(--brand)}
-  .delta{font-size:12px;color:var(--red)}
-  .empty{color:var(--muted);font-size:13px;padding:8px 0}
-  .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:22px;padding-bottom:20px}
-  .hidden{display:none}
-  @media(max-width:900px){.grid{grid-template-columns:1fr}.promise{grid-template-columns:repeat(3,1fr)}.options{grid-template-columns:1fr}}
-</style>
+<title>交付链 · 交期承诺工作台</title>
+<link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<div class="top">
-  <div>
-    <h1>交付链 · 交期答复工作台</h1>
-    <div class="sub">纸箱厂销售问交期：Agent 协同 → 交期承诺 → 人在回路决策 → 偏差自演进</div>
-  </div>
-  <div class="badges" id="badges"></div>
-</div>
+<div class="app">
 
-<div class="wrap">
-  <div class="toolbar">
-    <label>选择询单</label>
-    <select id="orderSel"></select>
-    <button class="primary" id="btnCalc">生成交期答复单</button>
-    <span style="color:var(--muted);font-size:12px" id="hint">选择订单后点击生成，查看 7+1 Agent 的完整协同过程</span>
-  </div>
-
-  <div class="grid">
-    <!-- 左：Agent 协同流 -->
-    <div class="card">
-      <div class="hd"><span class="dot"></span>Agent 协同消息流 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--muted)" id="flowCount"></span></div>
-      <div class="bd flow" id="flow"><div class="empty">尚未生成答复单</div></div>
-    </div>
-
-    <!-- 右：答复单 + HOTS + RSI -->
-    <div>
-      <div class="card">
-        <div class="hd"><span class="dot"></span>交期答复单 <span id="orderMeta" style="margin-left:auto;font-weight:400;font-size:12px;color:var(--muted)"></span></div>
-        <div class="bd" id="promiseBody">
-          <div class="empty">点击「生成交期答复单」查看结果</div>
-        </div>
+  <!-- ================= 侧边导航 ================= -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">
+        <div class="mark">交</div>
+        <h1>交付链</h1>
       </div>
+      <div class="tag">纸箱制造 · 交期承诺工作台</div>
+    </div>
+    <nav class="nav" id="nav">
+      <div class="group">生产运营</div>
+      <a data-view="dash" class="active"><span class="ic">▦</span>工作台总览</a>
+      <a data-view="orders"><span class="ic">☰</span>订单中心<span class="cnt" id="cntOrders">-</span></a>
+      <a data-view="promise"><span class="ic">◈</span>交期答复单</a>
+      <a data-view="schedule"><span class="ic">▤</span>排程与产能</a>
+      <div class="group">智能体运行</div>
+      <a data-view="hots"><span class="ic">⚑</span>人在回路 HOTS</a>
+      <a data-view="rsi"><span class="ic">↻</span>自演进 RSI<span class="cnt" id="cntRsi">-</span></a>
+      <a data-view="eco"><span class="ic">⬡</span>生态组件<span class="cnt" id="cntEco">-</span></a>
+      <div class="group">系统</div>
+      <a data-view="integration"><span class="ic">⇄</span>集成与审计</a>
+    </nav>
+    <div class="sidefoot">
+      7+1 Agent · <b id="footReal">-</b>/6 组件真实接入<br>
+      <span style="opacity:.6">openJiuwen 创新大赛 · Apache-2.0</span>
+    </div>
+  </aside>
 
-      <div class="card hots">
-        <div class="hd"><span class="dot"></span>HOTS · 人在回路决策时刻 <span style="margin-left:auto;font-weight:400;font-size:12px;color:var(--amber)">三个决策节点</span></div>
-        <div class="bd" id="hotsBody">
-          <div style="font-size:13px;color:var(--muted);margin-bottom:8px">节点1 插单：异常 Agent 给出影响范围与三个选项，由计划专员选择。</div>
-          <button id="btnInsert">模拟急单插入</button>
-          <div id="hotsResult" style="margin-top:12px"></div>
-          <div style="margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)">
-            <div style="font-size:13px;color:var(--muted);margin-bottom:6px">节点2 缺料确认 / 节点3 故障恢复：</div>
-            <button id="btnSub" style="font-size:12px">确认替代料 120g→140g</button>
-            <button id="btnRec" style="font-size:12px">确认夜班补产</button>
-            <div id="hotsOther" style="margin-top:8px"></div>
+  <!-- ================= 主区 ================= -->
+  <div class="main">
+    <header class="topbar">
+      <div>
+        <h2 id="pageTitle">工作台总览</h2>
+        <div class="desc" id="pageDesc">本周产能、交付风险与智能体运行态</div>
+      </div>
+      <div class="pills" id="pills"></div>
+    </header>
+
+    <div class="content">
+
+      <!-- ============ 1. 工作台总览 ============ -->
+      <section class="view active" id="v-dash">
+        <div class="grid g4 mb" id="kpiRow"></div>
+
+        <div class="grid g-2-1">
+          <div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>本周瓶颈机台负荷
+                <span class="tag"><span id="dashWeek"></span> 起 10 个工作日</span></div>
+              <div class="bd" id="dashLoad"></div>
+            </div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>算法优化效果（对比人工按交期排）
+                <span class="tag" id="dashAlgo"></span></div>
+              <div class="bd" id="dashImprove"></div>
+            </div>
+          </div>
+          <div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>待处理事项</div>
+              <div class="bd" id="dashTodo"></div>
+            </div>
+            <div class="card blue">
+              <div class="hd"><span class="bar"></span>智能体运行态</div>
+              <div class="bd" id="dashAgents"></div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="card rsi">
-        <div class="hd"><span class="dot"></span>RSI · 自演进闭环 <span id="rsiStorage" style="margin-left:auto;font-weight:400;font-size:12px;color:var(--blue)"></span></div>
-        <div class="bd" id="rsiBody">
-          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-            <button id="btnDetect">识别偏差信号 → 生成优化候选</button>
-            <button id="btnRsiRefresh" style="font-size:12px">刷新</button>
-          </div>
-          <div id="rsiList"><div class="empty">加载中…</div></div>
+        <div class="card">
+          <div class="hd"><span class="bar"></span>交期风险清单
+            <span class="tag">按延误天数排序，已确认订单优先暴露</span></div>
+          <div class="bd tight" id="dashRisk"></div>
         </div>
-      </div>
+      </section>
+
+      <!-- ============ 2. 订单中心 ============ -->
+      <section class="view" id="v-orders">
+        <div class="toolbar">
+          <span class="lbl">数据来源</span>
+          <select id="ordSource">
+            <option value="">全部</option>
+            <option value="LOCAL">本系统订单</option>
+            <option value="SAP">SAP 销售订单</option>
+          </select>
+          <span class="lbl">状态</span>
+          <select id="ordStatus">
+            <option value="">全部</option>
+            <option value="new">询单待答复</option>
+            <option value="confirmed">已确认</option>
+          </select>
+          <div class="sep"></div>
+          <button id="btnOrdPull">从 SAP 拉取订单</button>
+          <button class="pri" id="btnOrdCalc">对选中订单生成答复单</button>
+          <span class="sub" style="margin-left:auto" id="ordHint"></span>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span class="bar"></span>销售订单 / 询单池
+            <span class="tag" id="ordCount"></span></div>
+          <div class="bd tight" id="ordTable"></div>
+        </div>
+
+        <div class="note blue">
+          <b>ERP 边界说明：</b>本系统不做订单录入，订单主数据以 SAP 销售订单为准（OData <span class="mono">A_SalesOrder</span> 拉取）；
+          本系统只负责“能不能交、最早/最可能/最晚是哪天”，算出结果后回写 SAP 计划行 <span class="mono">VBEP-EDATU</span>。
+        </div>
+      </section>
+
+      <!-- ============ 3. 交期答复单 ============ -->
+      <section class="view" id="v-promise">
+        <div class="toolbar">
+          <span class="lbl">询单</span>
+          <select id="promiseSel"></select>
+          <button class="pri" id="btnPromise">生成交期答复单</button>
+          <div class="sep"></div>
+          <span class="sub">7+1 Agent 协同 → 三档交期 → 把握度 → 前提与触发条件</span>
+        </div>
+
+        <div class="grid g-side">
+          <div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>Agent 协同消息流
+                <span class="tag" id="flowMeta">未运行</span></div>
+              <div class="bd tight flow" id="flow">
+                <div class="empty">选择订单后点「生成交期答复单」</div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>把握度是怎么算出来的</div>
+              <div class="bd" id="confBasis"><div class="empty">—</div></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>交期答复单
+                <span class="tag" id="promiseMeta"></span></div>
+              <div class="bd" id="promiseBody">
+                <div class="empty">尚未生成</div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>瓶颈机台排程（按天）
+                <span class="tag" id="ganttMeta"></span></div>
+              <div class="bd" id="promiseGantt"><div class="empty">尚未生成</div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 4. 排程与产能 ============ -->
+      <section class="view" id="v-schedule">
+        <div class="toolbar">
+          <span class="lbl">算法</span>
+          <span class="mono" style="font-size:12.5px">有限产能工序级排程 + 模拟退火（seed 固定，结果可复现）</span>
+          <div class="sep"></div>
+          <button class="pri" id="btnOptimize">重新计算排程</button>
+          <span class="sub" style="margin-left:auto" id="optHint"></span>
+        </div>
+
+        <div class="grid g4 mb" id="optKpi"></div>
+
+        <div class="card">
+          <div class="hd"><span class="bar"></span>机台甘特（工序级 · 分钟精度 · 含换型）
+            <span class="tag" id="ganttLegend"></span></div>
+          <div class="bd" id="optGantt"><div class="empty">计算中…</div></div>
+        </div>
+
+        <div class="grid g2">
+          <div class="card">
+            <div class="hd"><span class="bar"></span>优化说明（算法自己解释为什么这么排）</div>
+            <div class="bd" id="optExplain"></div>
+          </div>
+          <div class="card">
+            <div class="hd"><span class="bar"></span>订单交付明细</div>
+            <div class="bd tight" id="optOrders" style="max-height:420px;overflow:auto"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span class="bar"></span>目标函数与约束（评委可核对算法真实性）</div>
+          <div class="bd" id="optModel"></div>
+        </div>
+      </section>
+
+      <!-- ============ 5. 人在回路 HOTS ============ -->
+      <section class="view" id="v-hots">
+        <div class="note amber">
+          <b>HOTS（Human on the Spot）设计要点：</b>智能体只做到“给出影响范围 + 三个可执行选项 + 各自代价”，
+          最终拍板必须由计划专员完成。每次决策都会：① 真实调用 MCP 工具落库 ② 局部重排 ③ 生成 V2 答复单 ④ 写入审计流水。
+        </div>
+
+        <div class="grid g3 mt">
+          <!-- 节点1 -->
+          <div class="card amber" style="margin-bottom:0">
+            <div class="hd"><span class="bar"></span>节点 1 · 急单插单</div>
+            <div class="bd" id="hots1">
+              <div class="sub mb">场景：销售转来一张急单，要求 3 天内交货，与已确认订单争抢瓦线产能。</div>
+              <button class="pri" id="btnInsert">模拟急单插入</button>
+              <div id="hots1Body" class="mt"></div>
+            </div>
+          </div>
+
+          <!-- 节点2 -->
+          <div class="card amber" style="margin-bottom:0">
+            <div class="hd"><span class="bar"></span>节点 2 · 缺料确认</div>
+            <div class="bd">
+              <div class="sub mb">场景：120g 原纸缺料，物料 Agent 给出替代克重方案，需人工确认是否接受（影响毛利与强度）。</div>
+              <div class="kv mb">
+                <div class="k">缺料物料</div><div class="v">120g 牛卡原纸</div>
+                <div class="k">缺口</div><div class="v">8 吨｜供应商 11/15 到货</div>
+                <div class="k">替代方案</div><div class="v">140g 牛卡（克重上调，成本 +3.2%）</div>
+                <div class="k">影响</div><div class="v">强度提升、耐破达标；单张成本上升</div>
+              </div>
+              <div class="flex">
+                <button class="pri" id="btnSubOk">确认替代料</button>
+                <button id="btnSubNo">否决，等待原纸</button>
+              </div>
+              <div id="hots2Body" class="mt"></div>
+            </div>
+          </div>
+
+          <!-- 节点3 -->
+          <div class="card amber" style="margin-bottom:0">
+            <div class="hd"><span class="bar"></span>节点 3 · 设备故障恢复</div>
+            <div class="bd">
+              <div class="sub mb">场景：瓦线 11/18 上午停机 4 小时，异常 Agent 给出两套补产方案。</div>
+              <div class="kv mb">
+                <div class="k">故障</div><div class="v">瓦线 W1 糊机加热异常，停机 240 分钟</div>
+                <div class="k">影响</div><div class="v">3 张已确认订单存在延误风险</div>
+                <div class="k">方案 A</div><div class="v">夜班补产（加班费 2600 元）</div>
+                <div class="k">方案 B</div><div class="v">转 2 号瓦线（换楞时间 +40 分钟）</div>
+              </div>
+              <div class="flex">
+                <button class="pri" id="btnRecNight">夜班补产</button>
+                <button id="btnRecSwitch">转机台</button>
+              </div>
+              <div id="hots3Body" class="mt"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt">
+          <div class="hd"><span class="bar"></span>最近人工决策流水
+            <span class="tag">与审计页同源，可回放</span></div>
+          <div class="bd tight" id="hotsAudit"></div>
+        </div>
+      </section>
+
+      <!-- ============ 6. RSI ============ -->
+      <section class="view" id="v-rsi">
+        <div class="grid g-1-2">
+          <div class="card blue" style="margin-bottom:0">
+            <div class="hd"><span class="bar"></span>闭环原理</div>
+            <div class="bd">
+              <div class="kv">
+                <div class="k">① 信号</div><div class="v">答复后实际交付与承诺不一致 → 生成偏差信号</div>
+                <div class="k">② 归因</div><div class="v">agent-memory 混合检索历史相似偏差</div>
+                <div class="k">③ 候选</div><div class="v">生成可执行规则（如“替代料额外扣 8% 缓冲”）</div>
+                <div class="k">④ 审阅</div><div class="v">计划专员批准，规则写入 evolutions.json</div>
+                <div class="k">⑤ 生效</div><div class="v">下次答复自动叠加，把握度真实变化</div>
+              </div>
+              <div class="note blue mt">存储：<b id="rsiStore">-</b><br>
+                检索命中：<b id="rsiHits">-</b></div>
+              <div class="flex mt">
+                <button class="pri" id="btnDetect">识别偏差 → 生成候选</button>
+                <button id="btnRsiRefresh">刷新</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>偏差信号</div>
+              <div class="bd tight" id="rsiSignals"></div>
+            </div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>优化候选（需人工审阅）</div>
+              <div class="bd tight" id="rsiCands"></div>
+            </div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>已生效规则
+                <span class="tag">生效后自动影响把握度计算</span></div>
+              <div class="bd tight" id="rsiRules"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 7. 生态组件 ============ -->
+      <section class="view" id="v-eco">
+        <div class="toolbar">
+          <span class="lbl">openJiuwen 生态</span>
+          <span class="sub">真实 SDK 优先 / 缺失自动降级 / 状态如实上报（不虚报）</span>
+          <div class="sep"></div>
+          <span class="pill ok" id="ecoRealPill">真实接入 -/6</span>
+          <span class="sub" style="margin-left:auto">每张卡片的「发起真实调用」会真的打到 SDK，结果与耗时直接显示</span>
+        </div>
+
+        <div class="grid g3" id="ecoGrid"></div>
+
+        <div class="card mt">
+          <div class="hd"><span class="bar"></span>组件调用流水
+            <span class="tag">每次 add / search / invoke / send 都记录</span></div>
+          <div class="bd tight log" id="ecoLog"></div>
+        </div>
+
+        <div class="grid g2 mt">
+          <div class="card">
+            <div class="hd"><span class="bar"></span>7+1 Agent 团队契约（JiuwenSwarm）</div>
+            <div class="bd" id="ecoTeam"></div>
+          </div>
+          <div class="card">
+            <div class="hd"><span class="bar"></span>编排 DAG 与 MCP 工具</div>
+            <div class="bd" id="ecoDag"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 8. 集成与审计 ============ -->
+      <section class="view" id="v-integration">
+        <div class="grid g-1-2">
+          <div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>SAP / ERP 适配器配置
+                <span class="tag" id="sapModeTag"></span></div>
+              <div class="bd">
+                <div class="kv mb">
+                  <div class="k">连接模式</div>
+                  <div class="v">
+                    <select id="sapMode" style="width:100%">
+                      <option value="mock">mock — 本地模拟 S/4HANA（演示用）</option>
+                      <option value="odata">odata — 真实 S/4HANA OData 网关</option>
+                      <option value="csv">csv — 离线文件交换</option>
+                    </select>
+                  </div>
+                  <div class="k">网关地址</div>
+                  <div class="v"><input type="text" id="sapUrl" style="width:100%" placeholder="http://sap-host:8000"></div>
+                  <div class="k">Client</div>
+                  <div class="v"><input type="text" id="sapClient" style="width:100%" placeholder="100"></div>
+                  <div class="k">用户名</div>
+                  <div class="v"><input type="text" id="sapUser" style="width:100%" placeholder="sap_user"></div>
+                  <div class="k">密码 / Token</div>
+                  <div class="v"><input type="password" id="sapPass" style="width:100%" placeholder="留空表示无认证"></div>
+                </div>
+                <div class="flex">
+                  <button class="pri" id="btnSapSave">保存并测试连接</button>
+                  <button id="btnSapPull">拉取销售订单</button>
+                  <button id="btnSapReset">清空缓存</button>
+                </div>
+                <div id="sapTestOut" class="mt"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="hd"><span class="bar"></span>数据流向（谁负责什么，边界在哪）</div>
+              <div class="bd">
+                <div class="mono" style="font-size:11.5px;line-height:2;background:var(--panel-2);padding:11px;border-radius:7px">
+                  SAP 销售订单<br>
+                  &nbsp;&nbsp;↓ OData 拉取（只读，不改主数据）<br>
+                  本系统：物料 / 排程 / 答复单<br>
+                  &nbsp;&nbsp;↓ 回写交期（PATCH 计划行）<br>
+                  SAP 销售订单计划行 VBEP-EDATU
+                </div>
+                <div class="sec">已支持的对接方式</div>
+                <div class="kv">
+                  <div class="k">SAP S/4HANA</div><div class="v">OData V2（本页已实现，可切真实网关）</div>
+                  <div class="k">SAP ECC</div><div class="v">同字段映射，改走 BAPI_SALESORDER_*</div>
+                  <div class="k">用友 / 金蝶</div><div class="v">经 MCP 工具调用，不需改本系统</div>
+                  <div class="k">CRM / 外部 Agent</div><div class="v">MCP over HTTP，见右下示例</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>连接状态与接口
+                <span class="tag" id="sapOnline"></span></div>
+              <div class="bd" id="sapStatus"></div>
+            </div>
+            <div class="card">
+              <div class="hd"><span class="bar"></span>字段映射（改 SAP 版本只改这张表）</div>
+              <div class="bd tight" id="sapFields"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span class="bar"></span>SAP 订单回写（把答复单交期写回销售订单计划行）
+            <span class="tag">PATCH A_SalesOrder → VBEP-EDATU</span></div>
+          <div class="bd tight" id="sapOrders"></div>
+        </div>
+
+        <div class="grid g2">
+          <div class="card">
+            <div class="hd"><span class="bar"></span>MCP 对外接口（供 ERP / CRM / 外部 Agent 调用）</div>
+            <div class="bd" id="mcpBox"></div>
+          </div>
+          <div class="card">
+            <div class="hd"><span class="bar"></span>SAP 调用流水</div>
+            <div class="bd tight log" id="sapLog" style="max-height:300px"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="hd"><span class="bar"></span>全链路审计流水
+            <span class="tag" id="auditCount"></span></div>
+          <div class="bd tight" id="auditTable"></div>
+        </div>
+      </section>
+
     </div>
   </div>
-
-  <div class="foot">交付链 · openJiuwen 智能体创新大赛复赛 Demo · Apache-2.0</div>
 </div>
-
-<script>
-const $ = id => document.getElementById(id);
-let selectedOption = null;
-let orderList = [];
-
-function fmtD(s){ return s ? s.slice(5).replace('-','/') : '-' }
-
-async function api(url, opts={}){
-  const r = await fetch(url, opts);
-  const j = await r.json();
-  if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
-  return j;
-}
-function post(url, data){
-  return api(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data||{})});
-}
-
-async function loadStatus(){
-  try{
-    const s = await api('/api/status');
-    const o = s.openJiuwen;
-    const names = {agent_core:'agent-core',agent_memory:'agent-memory',jiuwenswarm:'JiuwenSwarm',
-      agent_protocol:'agent-protocol',agent_gateway:'agent-gateway',skillhub:'SkillHub'};
-    $('badges').innerHTML = Object.keys(names)
-      .map(k=>{const v=o[k]||{};const real=v.mode==='real_sdk';
-        return `<span class="badge" title="${v.detail||''}">${names[k]}: ${real?'✓ 真实SDK':'本地兜底'}</span>`})
-      .join('') + `<span class="badge">真实组件 ${s.real_components}/6</span>`;
-  }catch(e){}
-}
-
-async function loadOrders(){
-  orderList = await api('/api/orders');
-  $('orderSel').innerHTML = orderList.map(o=>
-    `<option value="${o.id}">${o.id} · ${o.customer} · ${o.qty.toLocaleString()}只 · ${o.status==='new'?'询单':'已确认'}</option>`
-  ).join('');
-  const q = orderList.find(o=>o.status==='new');
-  if(q) $('orderSel').value = q.id;
-}
-
-async function calc(){
-  $('btnCalc').disabled = true;
-  $('hint').textContent = '计算中…';
-  try{
-    const r = await post('/api/order', {order_id: $('orderSel').value});
-    renderFlow(r.flow);
-    renderPromise(r);
-  }catch(e){
-    $('hint').textContent = '出错：'+e.message;
-  }finally{
-    $('btnCalc').disabled = false;
-    $('hint').textContent = '选择订单后点击生成，查看 7+1 Agent 的完整协同过程';
-  }
-}
-
-function renderFlow(flow){
-  $('flowCount').textContent = flow.length + ' 条消息';
-  $('flow').innerHTML = flow.map((m,i)=>`
-    <div class="msg">
-      <div class="agent">${m.agent}</div>
-      <div class="body"><div class="action">${i+1}. ${m.action}</div><div class="result">${m.result}</div></div>
-    </div>`).join('');
-  $('flow').scrollTop = 0;
-}
-
-function renderPromise(r){
-  const o = r.order, p = r.promise;
-  $('orderMeta').textContent = `${o.customer}｜${o.product}｜${o.qty.toLocaleString()}只`;
-  const maxDay = Math.max(...r.gantt.map(g=>g.day), '2026-11-20');
-  const days = [...new Set(r.gantt.map(g=>g.day))].sort();
-  const ganttRows = [...new Set(r.gantt.map(g=>g.resource))].map(res=>{
-    const items = r.gantt.filter(g=>g.resource===res);
-    const bars = items.map(g=>{
-      const idx = days.indexOf(g.day);
-      const left = days.length>1 ? (idx/(days.length))*100 : 0;
-      const w = days.length>1 ? (1/days.length)*100 : 100;
-      const mine = g.order_id===o.id;
-      return `<div class="gantt-bar ${mine?'':'other'}" style="left:${left}%;width:${w}%;" title="${g.day} ${g.order_id} ${g.minutes}分钟">${fmtD(g.day)}</div>`;
-    }).join('');
-    return `<div class="gantt-row"><div class="name">${res}</div><div class="gantt-track">${bars}</div></div>`;
-  }).join('');
-  const load = Object.entries(r.load_ratios).map(([k,v])=>`${k}:${(v*100).toFixed(0)}%`).join('  ');
-
-  $('promiseBody').innerHTML = `
-    <div class="promise">
-      <div class="datebox"><div class="t">最早</div><div class="v">${fmtD(p.earliest)}</div></div>
-      <div class="datebox main"><div class="t">最可能</div><div class="v">${fmtD(p.likely)}</div></div>
-      <div class="datebox"><div class="t">最晚</div><div class="v">${fmtD(p.latest)}</div></div>
-    </div>
-    <div class="conf">
-      <span style="font-size:13px;color:var(--muted)">把握度</span>
-      <div class="bar"><i style="width:${p.confidence*100}%"></i></div>
-      <span class="num">${(p.confidence*100).toFixed(0)}%</span>
-      <span style="font-size:12px;color:var(--muted)">瓶颈负荷 ${load}</span>
-    </div>
-    <div class="sec-title">前提条件</div>
-    <ul class="list">${p.conditions.map(c=>`<li>${c}</li>`).join('')}</ul>
-    <div class="sec-title">触发重排条件</div>
-    <ul class="list">${p.triggers.map(c=>`<li>${c}</li>`).join('')}</ul>
-    <div class="sec-title">风险项</div>
-    <div class="tags">${p.risks.map(c=>`<span class="tag warn">${c}</span>`).join('')||'<span class="empty">无</span>'}</div>
-    <div class="sec-title">瓶颈资源排程</div>
-    <div class="gantt">${ganttRows||'<div class="empty">无排程数据</div>'}</div>
-  `;
-}
-
-async function doInsert(){
-  const r = await post('/api/insert', {rush_order_id:'20261100190'});
-  selectedOption = null;
-  $('hotsResult').innerHTML = `
-    <div style="font-size:13px">急单 <b>${r.rush_order}</b> 插入，影响 ${r.affected_orders.length} 张已确认订单：</div>
-    <ul class="list" style="margin:6px 0 10px">${r.affected_orders.map(o=>`<li>${o.id} · ${o.customer} · ${o.qty.toLocaleString()}只</li>`).join('')}</ul>
-    <div class="options">
-      ${r.options.map(o=>`<div class="opt" data-id="${o.id}">
-        <div class="lbl">${o.label}</div><div class="cost">${o.cost}</div><div class="imp">${o.impact}</div></div>`).join('')}
-    </div>
-    <div style="margin-top:12px"><button class="primary" id="btnDecide" disabled>确认选择 → 生成 V2 答复单</button></div>
-    <div id="decisionBox"></div>
-  `;
-  document.querySelectorAll('.opt').forEach(el=>el.onclick=()=>{
-    document.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel'));
-    el.classList.add('sel');
-    selectedOption = el.dataset.id;
-    $('btnDecide').disabled = false;
-  });
-  $('btnDecide').onclick = async ()=>{
-    const d = await post('/api/decide', {option_id:selectedOption});
-    const v1=d.promise_v1, v2=d.promise_v2;
-    const diff = v2 ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
-      <b>交期答复单版本对比</b><br>
-      <span style="font-size:12px">V1 ${fmtD(v1.earliest)}/${fmtD(v1.likely)}/${fmtD(v1.latest)} · 把握度 ${(v1.confidence*100).toFixed(0)}%</span><br>
-      <span style="font-size:12px;color:var(--blue)">V2 ${fmtD(v2.earliest)}/${fmtD(v2.likely)}/${fmtD(v2.latest)} · 把握度 ${(v2.confidence*100).toFixed(0)}%</span><br>
-      <span style="font-size:12px;color:var(--muted)">${v2.version_note||''}</span></div>` : '';
-    $('decisionBox').innerHTML = `<div class="decision"><b>${d.action}</b>：${d.result}<br>
-      ${diff}
-      <span style="font-size:12px;color:var(--muted)">决策记录 ${d.decision_id} · MCP 工具调用 ${Object.keys(d.mcp_calls||{}).length} 次 · 审计可回放</span></div>`;
-  };
-}
-
-async function loadRsi(){
-  const r = await api('/api/rsi/signals');
-  const hits = (r.memory_hits||[]).length;
-  $('rsiStorage').textContent = '存储：' + r.storage + (hits?` · 混合检索命中 ${hits} 条`:'');
-  const stName = {pending:'待识别',candidate:'候选',approved:'已生效'};
-  $('rsiList').innerHTML = `
-    <div class="sec-title">偏差信号</div>
-    ${r.signals.map(s=>`<div class="sig"><span>${s.pattern}｜${s.scenario}
-      <span class="delta">把握度 ${(s.conf_before*100).toFixed(0)}% → ${(s.conf_after*100).toFixed(0)}%，延迟 ${s.delay_days} 天</span></span>
-      <span class="st ${s.status}">${stName[s.status]||s.status}</span></div>`).join('')||'<div class="empty">无信号</div>'}
-    <div class="sec-title">优化候选</div>
-    ${r.candidates.map(c=>`<div class="sig"><span>${c.rule}</span>
-      <span>${c.status==='pending'?`<button data-cid="${c.id}" class="approveBtn">审阅通过 → 生效</button>`:`<span class="st ${c.status}">${stName[c.status]||c.status}</span>`}</span></div>`).join('')||'<div class="empty">点上方按钮生成候选</div>'}
-    <div class="sec-title">已生效规则</div>
-    ${r.active_rules.map(x=>`<div class="sig"><span>${x.rule_text}</span><span class="st approved">生效中</span></div>`).join('')||'<div class="empty">暂无</div>'}
-  `;
-  document.querySelectorAll('.approveBtn').forEach(b=>b.onclick=async()=>{
-    await post('/api/rsi/approve', {candidate_id:b.dataset.cid});
-    await loadRsi();
-  });
-}
-
-$('btnCalc').onclick = calc;
-$('btnInsert').onclick = doInsert;
-$('btnSub').onclick = async ()=>{
-  const d = await post('/api/hots/confirm_substitute',{approved:true});
-  $('hotsOther').innerHTML = `<div class="decision"><b>节点2 · 缺料确认</b>：${d.result}<br>
-    <span style="font-size:12px;color:var(--muted)">决策 ${d.decision_id} · 替代料 ${d.material}</span></div>`;
-};
-$('btnRec').onclick = async ()=>{
-  const d = await post('/api/hots/apply_recovery',{approved:true,plan:'night_shift'});
-  $('hotsOther').innerHTML = `<div class="decision"><b>节点3 · 故障恢复</b>：${d.result}<br>
-    <span style="font-size:12px;color:var(--muted)">决策 ${d.decision_id} · 夜班补产方案已审计</span></div>`;
-};
-$('btnDetect').onclick = async()=>{ await post('/api/rsi/detect',{}); await loadRsi(); };
-$('btnRsiRefresh').onclick = loadRsi;
-
-(async function init(){
-  await loadStatus();
-  await loadOrders();
-  await loadRsi();
-  await calc();
-})();
-</script>
+<script src="/app.js"></script>
 </body>
 </html>

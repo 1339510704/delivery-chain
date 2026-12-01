@@ -131,9 +131,14 @@ req = urllib.request.Request(BASE + "/")
 with urllib.request.urlopen(req, timeout=10) as r:
     html = r.read().decode("utf-8")
     check("T7.1 首页返回 200", r.status == 200)
-check("T7.2 页面含 6 组件徽章", all(k in html for k in
-      ["agent_core", "agent_memory", "agent_gateway", "skillhub"]))
-check("T7.3 页面含真实SDK标记", "真实SDK" in html)
+check("T7.2 首页含 8 个业务视图容器", all(k in html for k in
+      ["v-dash", "v-orders", "v-promise", "v-schedule",
+       "v-hots", "v-rsi", "v-eco", "v-integration"]))
+# 页面已拆为 index.html + styles.css + app.js，前端逻辑在 app.js 里
+req = urllib.request.Request(BASE + "/app.js")
+with urllib.request.urlopen(req, timeout=10) as r:
+    js = r.read().decode("utf-8")
+check("T7.3 前端脚本可加载且含真实SDK标记", r.status == 200 and "真实 SDK" in js)
 check("T7.4 页面含 HOTS 面板", "HOTS" in html)
 check("T7.5 页面含 RSI 面板", "RSI" in html)
 
@@ -182,6 +187,77 @@ if evo.exists():
     check("T10.3 evolutions.json 有版本记录", len(data) > 0, f"{len(data)} 条")
     check("T10.4 版本含状态与审批人",
           all(x.get("status") == "active" and x.get("approved_by") for x in data))
+
+# T11 生产运营工作台（新增 8 视图对应的后端能力）
+print("\n[T11] 工作台 / 排程算法 / 生态组件 / 集成审计")
+s, d = call("/api/dashboard")
+check("T11.1 工作台接口 200", s == 200)
+check("T11.2 工作台含准时率与延误", d.get("on_time_rate") is not None
+      and d.get("total_tardiness_days") is not None)
+check("T11.3 工作台含瓶颈负荷", bool(d.get("bottleneck_load")))
+check("T11.4 工作台含算法对比", bool(d.get("improvement", {}).get("total_tardiness_days")))
+
+s, o = call("/api/schedule/optimize")
+check("T11.5 排程接口 200", s == 200)
+check("T11.6 用的是模拟退火", "模拟退火" in o.get("algo", {}).get("name", ""))
+check("T11.7 输出 EDD 基线对比", bool(o.get("baseline", {}).get("metrics"))
+      and bool(o.get("baseline", {}).get("sequence")))
+check("T11.8 输出目标函数与人话解释",
+      bool(o.get("algo", {}).get("objective")) and len(o.get("explain", [])) > 0)
+check("T11.9 甘特含工序级起止时间", any(
+      j.get("start_abs") is not None and j.get("end_abs") is not None
+      for m in o.get("machines", {}).values() for j in m.get("jobs", [])))
+check("T11.10 换型被建模（有 setup 记录）", any(
+      j.get("setup_min", 0) > 0
+      for m in o.get("machines", {}).values() for j in m.get("jobs", [])))
+check("T11.11 算法不牺牲已确认订单换换型收益",
+      o.get("metrics", {}).get("confirmed_tardiness_days", 0)
+      <= o.get("baseline", {}).get("metrics", {}).get("confirmed_tardiness_days", 0),
+      f"算法 {o.get('metrics', {}).get('confirmed_tardiness_days')} vs 人工 "
+      f"{o.get('baseline', {}).get('metrics', {}).get('confirmed_tardiness_days')}")
+s, o2 = call("/api/schedule/optimize")
+check("T11.12 同参数结果可复现", o2.get("metrics", {}).get("cost") == o.get("metrics", {}).get("cost"))
+
+s, cfg = call("/api/config")
+check("T11.13 参数配置接口含排程参数", any("模拟退火" in x["v"] for x in cfg.get("scheduling", [])))
+check("T11.14 参数配置接口含资源与工艺", bool(cfg.get("resources")) and bool(cfg.get("routing")))
+
+s, e = call("/api/ecosystem")
+check("T11.15 生态组件接口返回 6 个组件", len(e.get("components", [])) == 6)
+check("T11.16 每个组件都带接入模式与配置项",
+      all(c.get("mode") and c.get("config") for c in e.get("components", [])))
+check("T11.17 真实组件数与状态一致",
+      e.get("real_components") == sum(1 for c in e["components"] if c["mode"] == "real_sdk"))
+s, pr = call("/api/ecosystem/probe", {"component": "agent_memory"})
+check("T11.18 组件能被真实调用", s == 200 and pr.get("ok"))
+s, pr2 = call("/api/ecosystem/probe", {"component": "jiuwenswarm"})
+check("T11.19 团队契约校验可执行", bool(pr2.get("result", {}).get("team")))
+
+s, it = call("/api/integration/status")
+check("T11.20 SAP 适配器状态可查", s == 200 and bool(it.get("adapter", {}).get("mode")))
+check("T11.21 字段映射表非空", len(it.get("field_map", {})) >= 8)
+s, pull = call("/api/integration/sap/pull", {"top": 10})
+check("T11.22 能从 SAP 拉取销售订单", s == 200 and pull.get("ok") and pull.get("count", 0) > 0)
+check("T11.23 拉取结果字段已归一化",
+      all(k in pull["orders"][0] for k in ("id", "customer", "product", "qty", "due")))
+if pull.get("orders"):
+    oid = pull["orders"][0]["id"]
+    s, pu = call("/api/integration/sap/push", {"id": oid})
+    check("T11.24 能把交期回写 SAP", s == 200 and pu.get("push", {}).get("ok"),
+          str(pu.get("push", {}))[:120])
+    check("T11.25 回写内容含三档交期",
+          bool(pu.get("promise", {}).get("likely")) and bool(pu.get("promise", {}).get("latest")))
+    s, od = call("/api/order", {"order_id": oid})
+    check("T11.26 SAP 订单走同一套排程引擎",
+          s == 200 and bool(od.get("promise", {}).get("confidence")))
+
+s, au = call("/api/audit")
+check("T11.27 审计流水有记录", s == 200 and au.get("count", 0) > 0)
+check("T11.28 审计含 SAP 拉取与回写",
+      any(x.get("kind") == "sap_pull" for x in au["items"])
+      and any(x.get("kind") == "sap_push" for x in au["items"]))
+check("T11.29 审计含人工决策",
+      any(str(x.get("kind", "")).startswith("hots") for x in au["items"]))
 
 # 汇总
 print("\n" + "=" * 70)

@@ -32,13 +32,44 @@ python run_demo.py --selftest
 
 ## Demo 看什么
 
-| 入口 | 内容 |
+Web 端是一个 8 视图的生产运营工作台（左侧导航），不是单页演示：
+
+| 视图 | 内容 |
 |---|---|
-| 选择询单 → 生成交期答复单 | 左侧 7+1 Agent 协同消息流；右侧最早/最可能/最晚、把握度、前提条件、触发条件、风险项、瓶颈机台甘特图 |
-| HOTS 人在回路决策 | 点「模拟急单插入」，异常 Agent 给出影响范围和三个选项（加价保交期／降级排队／拒单），计划专员选择后生成 V2 答复单 |
-| HOTS 节点2/3 | 「确认替代料」「确认夜班补产」，覆盖缺料与故障恢复场景 |
-| RSI 自演进闭环 | 识别偏差信号 → 生成优化候选 → 审阅通过生效，规则写入 `evolutions.json` 并**真实影响把握度计算**（扣 8%），全程可追溯 |
-| 外部系统对接 | `src/mcp_server.py` 提供标准 MCP 端点，ERP/CRM/外部 Agent 可直接调 3 个业务工具 |
+| 工作台总览 | 准时率、累计延误、瓶颈机台负荷、算法优化效果对比（人工 EDD vs 模拟退火）、待办、交期风险清单 |
+| 订单中心 | 订单池（本系统 / SAP 来源）、状态、优先级；从 SAP 拉单、一键生成答复单 |
+| 交期答复单 | 7+1 Agent 协同消息流；三档交期、把握度**构成明细**、前提条件、触发条件、风险项、机台排程 |
+| 排程与产能 | 工序级机台甘特（分钟精度、灰色段为换型）、目标函数与约束、人工 vs 算法序列对比、算法自解释 |
+| 人在回路 HOTS | 插单 / 缺料 / 故障三节点，选项与代价；决策后出 V1→V2 对比、真实 MCP 调用结果、审计记录 |
+| 自演进 RSI | 偏差信号 → 优化候选 → 人工审阅 → 规则生效；规则真实扣减把握度 8%，含 agent-memory 混合检索命中 |
+| 生态组件 | 6 个 openJiuwen 组件的接入模式、配置、调用次数；「发起真实调用」现场验真；组件调用流水 |
+| 集成与审计 | SAP 适配器配置（mock/odata/csv）、字段映射、拉单与回写、MCP 端点、全链路审计流水 |
+
+排程不是查表：`src/engine/optimizer.py` 是工序级有限产能 + 模拟退火（6000 次迭代、seed 固定可复现），
+同时输出人工基线对比与优化解释。演示数据下：总延误 11 天 → 6 天、换型 565 → 415 分钟、准时率 57% → 71%，
+且已确认订单 0 延误（权重刻意做成 5 倍急单，算法不会拿老客户换指标）。
+
+外部对接：`src/mcp_server.py` 提供标准 MCP 端点，ERP/CRM/外部 Agent 可直接调 3 个业务工具；
+`integrations/sap_adapter.py` 走 SAP S/4HANA OData（`A_SalesOrder` 拉单、计划行回写），
+本地用 `integrations/sap_mock.py` 模拟，可切真实网关。
+
+## 界面
+
+工作台总览（准时率、累计延误、瓶颈负荷、人工 vs 算法对比、交期风险清单）：
+
+![工作台总览](demo/shots/dash.png)
+
+交期答复单（三档交期 + 把握度构成 + 前提与触发条件 + Agent 协同流）：
+
+![交期答复单](demo/shots/promise.png)
+
+排程与产能（工序级分钟精度甘特、灰色为换型、目标函数与约束）：
+
+![排程与产能](demo/shots/schedule.png)
+
+生态组件（6 个 openJiuwen 组件的模式、配置与真实调用流水）：
+
+![生态组件](demo/shots/eco_probe.png)
 
 ## 架构
 
@@ -73,9 +104,10 @@ python run_demo.py --selftest
 ## 测试
 
 ```bash
-# 91 项端到端测试（需服务在 5000 端口运行），覆盖：
-# 组件状态 / 多订单答复 / 3 个 HOTS 决策分支 / V2 答复单 /
-# RSI 全流程 / MCP 真实调用 / 异常场景 / 业务规则符合性
+# 120 项端到端测试（需服务在 5000 端口运行），纯 HTTP，不需要浏览器：
+# 组件状态 / 多订单答复 / 3 个 HOTS 决策分支 / V2 答复单 / RSI 全流程 /
+# MCP 真实调用 / 排程算法（退火、基线对比、换型建模、可复现、不牺牲已确认单）/
+# SAP 拉单与回写 / 审计完整性 / 异常场景
 python tests/test_suite.py
 ```
 
@@ -85,10 +117,15 @@ python tests/test_suite.py
 
 ```
 .
-├── src/            Web Demo（Flask + 前端 + 排程引擎 + 模拟数据）
-├── agents/         8 个 Agent 定义 + paper-box-scheduling 技能包
-├── docs/           技术方案 v3
-└── demo/           Demo 脚本
+├── src/                Flask 主服务 + 静态前端（index.html / styles.css / app.js）
+│   ├── engine/         排程引擎：RCCP 粗排、细排、模拟退火优化、答复单
+│   ├── mcp_server.py   MCP 端点（:5001/mcp），供 ERP / CRM / 外部 Agent 调用
+│   └── ojw_bridge.py   openJiuwen 组件接入层（真实优先、缺失降级、状态如实上报）
+├── integrations/       SAP OData 适配器 + 本地 S/4HANA Mock
+├── agents/             8 个 Agent 定义 + paper-box-scheduling 技能包
+├── tests/              120 项端到端测试（纯 HTTP）
+├── docs/               技术方案、外部系统对接指南
+└── demo/               演示手册、Demo 脚本、权重标定实验、界面截图
 ```
 
 ## 数据说明

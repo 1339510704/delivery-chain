@@ -11,3 +11,4 @@ src/logs/
 out/
 .DS_Store
 Thumbs.db
+audit_log.jsonl
