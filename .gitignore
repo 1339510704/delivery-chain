@@ -12,3 +12,6 @@ out/
 .DS_Store
 Thumbs.db
 audit_log.jsonl
+demo/video_frames/
+demo/competition_raw/
+integrations/sap_mock_store.json
