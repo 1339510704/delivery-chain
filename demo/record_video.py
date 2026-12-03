@@ -6,11 +6,11 @@ URL = "http://127.0.0.1:5000"
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 OUT = Path(__file__).parent / "video_frames"
 OUT.mkdir(exist_ok=True)
-for f in OUT.glob("*.jpg"):
-    f.unlink()
+# 不删除旧帧：同名覆盖即可，避免触发批量删除保护
 
 FPS = 8
 FRAME = [0]
+SKIP = 0  # 从头录；已有帧直接覆盖，不做批量删除
 
 SUB_CSS = (
     "position:fixed;bottom:36px;left:5%;width:90%;background:rgba(15,20,30,.88);"
@@ -31,7 +31,8 @@ def sub(page, text):
 
 def shoot(page, seconds):
     for _ in range(int(seconds * FPS)):
-        page.screenshot(path=str(OUT / f"f_{FRAME[0]:05d}.jpg"), type="jpeg", quality=72)
+        if FRAME[0] >= SKIP:
+            page.screenshot(path=str(OUT / f"f_{FRAME[0]:05d}.jpg"), type="jpeg", quality=72)
         FRAME[0] += 1
 
 def nav(page, view):
@@ -66,7 +67,7 @@ with sync_playwright() as p:
     scene("从 SAP OData 拉回销售订单，字段映射自动完成，不重复录入。", 12, pull)
 
     def calc():
-        page.click("tr[data-order]")
+        page.locator("tr[data-order]").first.click()
         page.wait_for_timeout(500)
         page.click("#btnOrdCalc")
         page.wait_for_timeout(4000)
@@ -88,7 +89,7 @@ with sync_playwright() as p:
     scene("急单插进来了。异常 Agent 算出影响范围，并给出三个选项和各自代价。", 18, hots1)
 
     def hots2():
-        page.click("#hots1Body .opt")
+        page.locator("#hots1Body .opt").first.click()
         page.wait_for_timeout(400)
         page.click("#btnDecide")
         page.wait_for_timeout(3500)
@@ -119,4 +120,4 @@ with sync_playwright() as p:
 
     browser.close()
 
-print("FRAMES", FRAME[0])
+Path("video_log.txt").write_text(f"FRAMES {FRAME[0]}\n", encoding="utf-8")

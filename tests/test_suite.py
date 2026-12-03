@@ -5,6 +5,7 @@ import sys
 import urllib.request
 import urllib.error
 from datetime import datetime
+from pathlib import Path
 
 BASE = "http://127.0.0.1:5000"
 PASS, FAIL = [], []
@@ -258,6 +259,23 @@ check("T11.28 审计含 SAP 拉取与回写",
       and any(x.get("kind") == "sap_push" for x in au["items"]))
 check("T11.29 审计含人工决策",
       any(str(x.get("kind", "")).startswith("hots") for x in au["items"]))
+
+# ---- T12 Leader 动态规划与上下文 ----
+s, p1 = call("/api/order", {"order_id": "20261100187"})
+check("T12.1 答复单带动态规划结果", s == 200 and bool(p1.get("plan", {}).get("steps")))
+check("T12.2 规划含执行链 DAG", bool(p1.get("plan", {}).get("dag")))
+check("T12.3 规划含跳过理由", "skipped" in p1.get("plan", {}))
+check("T12.4 规划带上下文 scope",
+      "scope" in p1.get("plan", {}).get("context", {}))
+s, p2 = call("/api/order", {"order_id": "20261100190"})
+if s == 200 and p2.get("plan"):
+    check("T12.5 不同订单生成不同执行链",
+          p1["plan"]["dag"] != p2["plan"]["dag"],
+          f"{p1['plan']['dag']} vs {p2['plan']['dag']}")
+root = Path(__file__).resolve().parent.parent
+check("T12.6 提供 Windows 一键启动脚本", (root / "启动Demo.bat").is_file())
+check("T12.7 提供 Linux/Mac 启动脚本", (root / "start.sh").is_file())
+check("T12.8 提供 Dockerfile", (root / "Dockerfile").is_file())
 
 # 汇总
 print("\n" + "=" * 70)

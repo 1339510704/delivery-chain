@@ -26,6 +26,7 @@ from engine.rough import feasible_window
 from engine.fine import schedule_bottlenecks
 from engine.promise import build_promise
 from engine.optimizer import optimize as optimize_schedule
+from planner import plan_for_order
 
 # openJiuwen 生态组件统一接入层：真实 SDK 优先，缺失时降级，状态如实上报。
 import ojw_bridge as ojw
@@ -104,6 +105,7 @@ def compute_sap_order(so: dict) -> dict:
         "flow": agent_flow(o, window, card),
         "gantt": gantt_of(resources, usage),
         "load_ratios": {k: round(v, 3) for k, v in ratios.items()},
+        "plan": plan_for_order(o, active_rule_texts()),
         "source": "SAP",
     }
 
@@ -179,6 +181,7 @@ def compute_order(oid):
         "flow": agent_flow(target, window, card),
         "gantt": gantt_of(resources, usage),
         "load_ratios": {k: round(v, 3) for k, v in ratios.items()},
+        "plan": plan_for_order(target, active_rule_texts()),
     }
 
 

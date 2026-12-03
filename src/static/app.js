@@ -239,6 +239,7 @@ async function calcPromise(oid) {
     const r = await post('/api/order', { order_id: oid });
     state.promise = r; state.sel = oid;
     renderFlow(r.flow);
+    renderPlan(r.plan);
     renderPromise(r);
     renderPromiseGantt(r);
   } catch (e) {
@@ -260,6 +261,27 @@ function renderFlow(flow) {
         <div class="txt">${esc(m.result)}</div>
       </div>
     </div>`).join('');
+}
+
+function renderPlan(plan) {
+  if (!plan) { $('#planBody').innerHTML = '<div class="empty">—</div>'; return; }
+  $('#planMeta').textContent = `${plan.step_count} 步 · 跳过 ${plan.skip_count}`;
+  const steps = plan.steps.map(s => `
+    <div class="msg" style="padding:7px 0">
+      <div class="body"><div class="who"><b>${esc(s.agent)}</b>
+        <span class="mid">${s.seq}</span></div>
+        <div class="txt">${esc(s.reason)}</div></div>
+    </div>`).join('');
+  const skipped = plan.skipped.length
+    ? `<div class="sec mt">按订单特征跳过</div>${plan.skipped.map(x =>
+        `<div class="sub">${esc(x.agent)}：${esc(x.reason)}</div>`).join('')}` : '';
+  const ctx = plan.context || {};
+  $('#planBody').innerHTML = `
+    <div class="mono" style="font-size:12px;background:var(--panel-2);padding:9px;border-radius:6px;line-height:1.7">${esc(plan.dag)}</div>
+    <div class="sec mt">执行链与依据</div>${steps}${skipped}
+    <div class="sec mt">上下文引用</div>
+    <div class="sub">${esc(ctx.note || '')}</div>
+    <div class="sub">${esc(ctx.history || '')}</div>`;
 }
 
 function renderPromise(r) {
