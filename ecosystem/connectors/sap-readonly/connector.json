@@ -1,0 +1,69 @@
+{
+  "name": "sap-readonly",
+  "display_name": "SAP 只读连接器",
+  "type": "connector",
+  "version": "1.0.0",
+  "summary": "让 Agent 直接读 SAP 生产订单、净需求、物料状态。只读白名单，不写业务表、不激活对象、不跑写 BAPI。",
+  "entry": {
+    "recommended": "connectors/sap_adt.py",
+    "alternative": "connectors/sap_rfc.py",
+    "reason": "sapcli 走 ADT 官方 CLI，封装 CSRF/会话/认证，不需要 PyRFC 与 NetWeaver RFC SDK"
+  },
+  "capabilities": [
+    {
+      "id": "sap.check_connection",
+      "label": "连通自检",
+      "input": {},
+      "output": "{ok, mode, ms, warnings}",
+      "note": "界面上 SAP 状态灯就是它"
+    },
+    {
+      "id": "sap.query_table",
+      "label": "只读查表",
+      "input": {"table": "string", "where": "string?", "max_rows": "int?"},
+      "output": "{ok, data, mode}",
+      "note": "表必须在 allowed_tables 白名单内"
+    },
+    {
+      "id": "erp.order.read",
+      "label": "读生产订单",
+      "table": "vbak",
+      "output": "{ok, data, mode, freshness}"
+    },
+    {
+      "id": "erp.material.read",
+      "label": "读物料主数据",
+      "table": "mara",
+      "output": "{ok, data, mode, freshness}"
+    },
+    {
+      "id": "erp.inventory.read",
+      "label": "读库存",
+      "table": "mard",
+      "output": "{ok, data, mode, freshness}"
+    }
+  ],
+  "config": {
+    "template": "config/sap.example.json",
+    "copy_to": "config/sap.json",
+    "env": ["SAP_ASHOST", "SAP_SYSNR", "SAP_CLIENT", "SAP_PORT", "SAP_USER", "SAP_PASSWORD", "SAP_SSL"],
+    "env_precedence": "环境变量优先于配置文件"
+  },
+  "readonly_whitelist": ["mara", "makt", "mard", "t000", "vbak", "vbap", "mcard"],
+  "boundaries": [
+    "只读：不写业务表、不激活对象、不跑写 BAPI",
+    "写回单走 business_closure.py 的 BAPI 写回 + 审批 + 审计 + 回滚，不在这里",
+    "连不上时上层降级到 data/orders.csv，返回标 mode=local_demo，不冒充真表"
+  ],
+  "known_issues": [
+    "SAP 用户名必须大写，小写会在 ADT 返回 401 且不提示原因",
+    "测试机 ADT 不接受 Basic 认证，裸 HTTP 请求会 401，要用 sapcli",
+    "find_sapcli() 优先找 %APPDATA%\\Python\\Python313\\Scripts\\sapcli.exe，其他平台靠 PATH 里的 sapcli"
+  ],
+  "verified": {
+    "environment": "测试机（非生产）",
+    "what": "三条路由 erp.order.read / erp.material.read / erp.inventory.read 全部返回 ok=true, mode=real",
+    "when": "2026-12-21",
+    "how": "用 config/sap.example.json 作配置，实际调用 connectors.sap_adt.SapAdtConnector.call()"
+  }
+}

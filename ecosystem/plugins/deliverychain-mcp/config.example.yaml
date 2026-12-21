@@ -1,0 +1,36 @@
+# 交付链 MCP 插件配置片段
+#
+# 用法：把 servers 下这一段并进 JiuwenSwarm 的 config/config.yaml。
+# 字段名按官方 MCP 配置文档的写法给出，不同版本可能有差异，
+# 安装后请以 jiuwenswarm-init 生成的 config.yaml 实际结构为准。
+#
+# 前置条件：交付链工作台已经在跑
+#   python app/server.py        # 默认 127.0.0.1:8765
+# 工作台没起也不会崩，工具会返回一句人话提示告诉你怎么启动。
+
+mcp:
+  servers:
+    - name: delivery-chain
+      enabled: true
+      transport: stdio
+      command: python
+      args:
+        - integrations/mcp_server.py
+      env:
+        # 工作台地址；换了端口就改这里
+        DELIVERY_BASE: "http://127.0.0.1:8765"
+        # 单次调用超时（秒）。排程计算慢的时候调大
+        DELIVERY_TIMEOUT: "60"
+      # 可选：工作台加了鉴权再填
+      # headers:
+      #   Authorization: "Bearer <token>"
+
+# 验证步骤：
+#   1. 起客户端
+#   2. 输入 /mcp list      -> 应该看到 delivery-chain
+#   3. 输入 /mcp reload    -> 重新读配置
+#   4. 问一句「新叶饮料 8 万只箱子下周三能交吗」
+#
+# 期望返回里带：
+#   steps   —— 真调了哪些工具、各自耗时、mode 是 real 还是 local_demo
+#   ui_url  —— 点开是带甘特图的界面，如 http://127.0.0.1:8765/#promise

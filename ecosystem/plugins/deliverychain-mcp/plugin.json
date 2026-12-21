@@ -1,0 +1,59 @@
+{
+  "name": "deliverychain-mcp",
+  "display_name": "交付链 MCP 插件",
+  "type": "plugin",
+  "version": "2.0.0",
+  "summary": "让 JiuwenSwarm 等 MCP 客户端能问交期、调排程。转发到运行中的工作台，不重新实现业务逻辑。",
+  "transport": "stdio",
+  "protocol_version": "2024-11-05",
+  "server_info": {"name": "deliverychain-mcp", "version": "2.0.0"},
+  "entry": "integrations/mcp_server.py",
+  "launch": {
+    "command": "python",
+    "args": ["integrations/mcp_server.py"],
+    "env": {
+      "DELIVERY_BASE": "http://127.0.0.1:8765",
+      "DELIVERY_TIMEOUT": "60"
+    }
+  },
+  "tools": [
+    {
+      "name": "deliverychain_ask",
+      "purpose": "一句话问交期，走真 Agent 编排",
+      "input": {"question": "string", "actor": "string?"},
+      "output": "{ok, intent, planner, steps[], answer, tool_calls, total_ms, sources, ui_url}"
+    },
+    {
+      "name": "deliverychain_call_tool",
+      "purpose": "直调 12 个真工具之一",
+      "input": {"name": "string", "args": "object?", "actor": "string?"},
+      "output": "{ok, tool, kind, mode, transport, ms, result, error}"
+    },
+    {
+      "name": "deliverychain_list_tools",
+      "purpose": "取工具目录，按需取，不预占上下文",
+      "input": {},
+      "output": "{tools[], stats, ui_url}"
+    }
+  ],
+  "underlying_tools_count": 12,
+  "design": {
+    "why_three_tools": "工具一多，模型上下文被工具说明占满，真正的问题反而答不好。暴露 3 个元工具，底层工具再多也不涨上下文。",
+    "why_forward": "所有调用转发到运行中的工作台，保证 MCP 客户端与界面拿到同一套结果（同一份排程引擎、同一批 SAP/OA 工具、同一个把握度算法）",
+    "ui_strategy": "返回里带 ui_url 指向真界面；图表不在对话框里，但一步就到"
+  },
+  "boundaries": [
+    "依赖工作台在跑（默认 127.0.0.1:8765），没起时返回人话提示而不是崩溃",
+    "不做鉴权，默认只绑本机；要对外暴露需自行加反代与令牌"
+  ],
+  "known_issues": [
+    "中文 Windows 上 sys.stdin 默认 GBK，三个流都要 reconfigure 成 UTF-8，否则读中文 JSON-RPC 会拆出非法字符",
+    "客户端送来编码错误的字符串时要先清孤立代理项，否则转发整个请求挂掉"
+  ],
+  "verified": {
+    "environment": "本机，工作台起在 8799 端口",
+    "what": "initialize / tools/list / tools/call 全部通过；deliverychain_ask 真调 openjiuwen_toolcard，SAP 与 OA 返回 mode=real；deliverychain_call_tool 调 local_run_schedule 返回 mode=local_demo",
+    "when": "2026-12-21",
+    "tests": "tests/test_platform.py 覆盖 initialize 与 tools/list，81/81 通过"
+  }
+}

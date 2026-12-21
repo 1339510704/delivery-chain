@@ -5,17 +5,22 @@
 
 ## 1. 资产清单
 
+7 类生态资产（Skill / SwarmSkill / 插件 / 连接器 / 专家 / 专家团 / issue-PR）的完整索引、各形态为什么不一样、怎么自查，见 [ASSETS.md](ASSETS.md)。本表只列实测结论。
+
 | 资产 | 位置 | 依据的官方规范 | 校验结果 |
 |---|---|---|---|
 | Skill：纸箱排程 | `agents/skills/paper-box-scheduling/` | Skills 标准（`SKILL.md` frontmatter：name / description） | `scripts/run_demo.py --selftest` 通过；`SKILL.md` name 与目录名一致 |
 | 专家团：8 个 Agent | `agents/delivery-chain/` | `agent_group` 包规范（manifest.name == 目录名、`agents/<id>/manifest.json` 为 `agent_template`、只有 leader 有 `AGENT.md`、根 `skills/` 自动合并给全员） | 官方加载器 `load_agent_group_package` 加载成功，8 个成员（见 §5 输出） |
 | SwarmSkill：排程团队 | `agents/swarmskills/paper-box-scheduling-team/` | Swarm Skill 五文件结构（`SKILL.md` / `workflow.md` / `bind.md` / `dependencies.yaml` / `roles/*.md`） | 官方校验脚本：**0 error，0 warning**（见 §5） |
 | 专家团共享技能副本 | `agents/delivery-chain/skills/paper-box-scheduling/` | 同上 Skills 标准 | 与 `agents/skills/` 同源复制，供专家团包内自动加载 |
-| SAP ADT 只读连接器 | `connectors/sap_adt.py` | 无（自研，走 SAP ADT REST） | 对 SAP 300 测试机只读拉取：生产订单 10 / 计划订单 10 / 净需求 6（2026-12-20） |
-| **OA 只读连接器** | `connectors/oa_e9.py` | 无（自研，走泛微 E9 WorkflowService SOAP） | 对 OA 测试机 oa-test.example.internal:8088 真连：`getUserId` 返回 2433、`getWorkflowRequest` 拿到真实流程（4 节点 / 333 表单字段）；19 个单测覆盖解析 |
-| **Agent 工具层** | `app/tool_registry.py` + `app/agent_runtime.py` | openJiuwen `ToolCard` / `LocalFunction` | 10 个工具全部绑定成功，调用 `transport=openjiuwen_toolcard`；Agent 按意图编排并逐步留痕 |
-| Issue 草案 4 份 | `docs/issue_草案1_agent_group静默跳过.md`、`docs/issue_草案2_制造业场景接入实测.md`、`提交包/ecosystem/issue_draft_skillhub_validation.md`、`issue_draft_memory_probe.md` | 上游 issue 模板 | **未提交**，索引见 [issue_drafts.md](issue_drafts.md) |
+| SAP ADT 只读连接器 | `connectors/sap_adt.py`（资产包 `ecosystem/connectors/sap-readonly/`） | 无（自研，走 SAP ADT REST） | 对 SAP 300 测试机只读拉取：生产订单 10 / 计划订单 10 / 净需求 6（2026-12-20） |
+| **OA 只读连接器** | `connectors/oa_e9.py`（资产包 `ecosystem/connectors/oa-e9-readonly/`） | 无（自研，走泛微 E9 WorkflowService SOAP） | 对 OA 测试机 oa-test.example.internal:8088 真连：`getUserId` 返回 2433、`getWorkflowRequest` 拿到真实流程（4 节点 / 333 表单字段）；19 个单测覆盖解析 |
+| **Agent 工具层** | `app/tool_registry.py` + `app/agent_runtime.py` | openJiuwen `ToolCard` / `LocalFunction` | 12 个工具全部绑定成功，调用 `transport=openjiuwen_toolcard`；Agent 按意图编排并逐步留痕 |
+| Issue 草案 4 份 | `ecosystem/issues/` 下 4 份正文 | 上游 issue 模板 | **未提交**，索引见 [issue_drafts.md](issue_drafts.md) |
 | **PR 补丁（已就绪）** | `ecosystem/pr/0001-agent-group-skip-diagnostics.patch` | 上游仓库 | **未提交**。+55/−5 行，`git apply --check` 通过、真打上内容一致、行为不变；说明见 `ecosystem/pr/PR_DESCRIPTION.md` |
+| 专家：排产 `scheduler` | `ecosystem/experts/scheduler/` | `agent_template` 角色 + 依赖声明 | EXPERT.md 写清依赖、输入输出契约与边界；算法侧粗排细排可跑；专家团校验含本角色通过 |
+| 专家：异常 `exception` | `ecosystem/experts/exception/` | 同上 | 契约完成；**三选项的代价自动计算待实现**，现在给的是区间不是精确值 |
+| 插件：交付链 MCP | `ecosystem/plugins/deliverychain-mcp/`（实现 `integrations/mcp_server.py`） | MCP stdio，JSON-RPC 2.0 | initialize / tools/list / tools/call 实测通过；3 工具，底层 12 个工具按需取；转发到运行中的工作台 |
 
 `agents/manifest.json`（8 元素数组）保留原位：`app/server.py:118` 的 `/api/agents` 和
 `tests/test_platform.py:11`（断言长度 8）都在读它，删掉会打破现有测试。
@@ -26,6 +31,28 @@
 
 判定逻辑在 [ojw_bridge.py:40-54](../app/ojw_bridge.py#L40-L54)：能 `import` 到官方包就记 `real_sdk`，
 否则 `local_fallback`，前端和 REST 都按这个字段显示，不做二次美化。
+
+**先看取舍，再看数字。** 6 个组件里我们真正依赖的只有两个：
+
+| 押注 | 组件 | 为什么 |
+|---|---|---|
+| ✅ | `agent-core` | 工具层。12 个能力定义成 ToolCard，Agent 才能真正动手 |
+| ✅ | `agent-protocol` | 协议层。MCP 出口，让任何运行时能调我们 |
+
+其余四个是配套，不是主攻：
+
+| 组件 | 我们怎么用 | 不当成什么 |
+|---|---|---|
+| `agent-memory` | 记偏差、形成 RSI 候选 | 不当成核心卖点 |
+| `jiuwenswarm` | **当入口用**——业务员在对话框/飞书问一句 | 不当成开发框架 |
+| `agent-gateway` | 缺重服务，按官方允许方式降级 | 不硬撑 |
+| `SkillHub` | 本地按规范打包 | 不假装已发布 |
+
+这个取舍是有意的：**官方自营的横向能力（安全护栏、AgentOps 观测、算法进化、模型路由）
+我们一个都不碰。** 碰了就是「我也做了个更差的」。我们只在工具层和协议层下注，
+力气全放在排程算法这个官方生态里的空白上。
+
+下面 2.1–2.6 是各组的实测证据，按实际结果标注，不合并成一句「已支持」。
 
 ### 2.1 agent-core（real_sdk）— 工具定义与执行
 

@@ -1,0 +1,63 @@
+{
+  "name": "oa-e9-readonly",
+  "display_name": "泛微 E9 OA 只读连接器",
+  "type": "connector",
+  "version": "1.0.0",
+  "summary": "让 Agent 查 OA 流程卡在谁那里、账号直接换 userid、把答复单生成成审批草稿。只读，不提交审批。",
+  "entry": {
+    "recommended": "connectors/oa_e9.py",
+    "protocol": "WorkflowService SOAP",
+    "namespace": "webservices.services.weaver.com.cn"
+  },
+  "capabilities": [
+    {
+      "id": "oa.check_connection",
+      "label": "连通自检",
+      "input": {},
+      "output": "{ok, mode, userid, ms}",
+      "note": "返回当前登录账号的 userid 就说明通了"
+    },
+    {
+      "id": "oa.get_user_id",
+      "label": "账号转 userid",
+      "input": {"loginid": "string?"},
+      "output": "int | null",
+      "verified_sample": "testuser -> 2433"
+    },
+    {
+      "id": "oa.get_workflow",
+      "label": "查流程详情",
+      "input": {"requestid": "int", "userid": "int?"},
+      "output": "{表单字段, 流转日志[{审批人, 时间, 意见}]}",
+      "note": "需要有效 requestid，传错不会报错只会返回空"
+    },
+    {
+      "id": "oa.build_approval_draft",
+      "label": "生成审批草稿",
+      "input": {"requestid": "int", "remark": "string", "action": "submit|...?"},
+      "output": "{draft}",
+      "note": "只生成草稿，不提交"
+    }
+  ],
+  "config": {
+    "template": "config/oa.example.json",
+    "copy_to": "config/oa.json",
+    "env": ["OA_BASE_URL", "OA_LOGINID", "OA_PASSWORD"],
+    "env_precedence": "环境变量优先于配置文件"
+  },
+  "boundaries": [
+    "只读 + 生成草稿，不提交审批",
+    "真提交需要显式授权，跟 SAP 写回单同一套边界",
+    "连不上时上层显示 OA 未配置，不假装查到了"
+  ],
+  "known_issues": [
+    "E9 返回 ns1:/soap: 等命名空间前缀，写死 <out> 的正则会漏，必须按标签名忽略前缀匹配",
+    "getWorkflowRequest 需要有效 requestid，随便传数字不报错但返回空"
+  ],
+  "verified": {
+    "environment": "测试机（非生产）",
+    "what": "连通自检返回 OA 连通、userid 2433；工具层调用返回 mode=real",
+    "when": "2026-12-21",
+    "how": "通过 app/tool_registry.py 的 oa_check_connection 工具实调，transport=openjiuwen_toolcard"
+  }
+}

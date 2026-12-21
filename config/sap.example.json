@@ -9,7 +9,7 @@
   "_user_note": "SAP 用户名必须大写，小写会在 ADT 接口返回 401",
   "password": "填本机 ~/.sapdev/config.json 里的测试机密码",
   "timeout": 8,
-  "allowed_tables": ["mara", "makt", "t000", "vbak", "vbap", "mcard"],
+  "allowed_tables": ["mara", "makt", "mard", "t000", "vbak", "vbap", "mcard"],
   "routes": {
     "erp.order.read": "vbak",
     "erp.material.read": "mara",

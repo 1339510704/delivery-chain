@@ -124,7 +124,7 @@ class SapAdtConnector(BaseConnector):
 
     def call(self, capability, payload=None):
         """能力名 -> 白名单表路由，防注入，禁止写业务表。"""
-        allowed = self.config.get('allowed_tables', ['mara', 'makt', 't000', 'vbak', 'vbap'])
+        allowed = self.config.get('allowed_tables', ['mara', 'makt', 'mard', 't000', 'vbak', 'vbap', 'mcard'])
         routes = self.config.get('routes', {})
         table = routes.get(capability)
         if not table or table.lower() not in [t.lower() for t in allowed]:

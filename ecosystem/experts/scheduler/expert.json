@@ -1,0 +1,68 @@
+{
+  "name": "scheduler",
+  "display_name": "排产专家",
+  "type": "expert",
+  "package_type": "agent_template",
+  "version": "1.0.0",
+  "summary": "把订单变成机台时间段：粗排找可行周、瓶颈机台细排到分钟、异常时只重排受影响部分。日期由确定性算法算，不靠估。",
+  "source": {
+    "dir": "agents/delivery-chain/agents/scheduler/",
+    "manifest": "agents/delivery-chain/agents/scheduler/manifest.json",
+    "persona": "agents/delivery-chain/agents/scheduler/persona/scheduler.md"
+  },
+  "install": [
+    "cp -r agents/delivery-chain/agents/scheduler/ <agent_group>/agents/",
+    "cp -r agents/skills/paper-box-scheduling/ <skills_dir>/"
+  ],
+  "dependencies": {
+    "skills": [
+      {"name": "paper-box-scheduling", "required": true, "reason": "算法本体；缺它只能给粗估，给不出机台级结果"}
+    ],
+    "connectors": [
+      {"name": "sap-readonly", "required": false, "fallback": "读仓库自带 data/orders.csv，返回标 mode=local_demo"}
+    ],
+    "experts": []
+  },
+  "io": {
+    "input": {
+      "order_id": "string",
+      "qty": "int",
+      "due": "date",
+      "material_status": "ready|short|unknown",
+      "confirmed": "bool?",
+      "priority": "normal|rush?"
+    },
+    "output": {
+      "status": "ok | blocked",
+      "feasible": "bool",
+      "window": "{earliest_week, load{resource: ratio}}",
+      "schedule": "[{resource, order_id, start, end, setup_min}]",
+      "finish_date": "date",
+      "insert_slot_left": "{resource: ratio}",
+      "params": "{DAY_MINUTES, TRANSFER_MIN, SEED, ITERATIONS}",
+      "impact": "[{order_id, old, new, slip_days, confirmed}]"
+    },
+    "envelope": ["status", "evidence", "uncertainty"]
+  },
+  "rules": {
+    "coarse_screen": "周负荷 > 85% 的周排除，取第一个可行周",
+    "fine_schedule": "五类瓶颈机台，分钟精度，同机台不重叠",
+    "transfer": "后道开始 >= 前道结束 + 15 分钟",
+    "setup": "同 key 免换型，否则加标准换型分钟",
+    "insert_slot": "每天预留 8% 不排满",
+    "frozen_zone": "前 2 天已确认段不动"
+  },
+  "boundaries": [
+    "不自己编日期；排不进就说排不进并给最早可行日",
+    "不报价、不判断商务门槛、不替客户确认替代料",
+    "不动冻结区（前 2 天已确认段），除非用户明确要求",
+    "不把演示数据结果说成生产结果",
+    "每次输出必须附算法参数，保证可复现"
+  ],
+  "verified": {
+    "environment": "本机",
+    "what": "粗排 + 细排对 12 张订单 / 5 台机跑通；专家团 65 项校验含本角色通过",
+    "when": "2026-12-21",
+    "how": "scripts/validate_agent_group.py agents/delivery-chain 返回 PASS；skills/paper-box-scheduling/scripts/run_demo.py 可独立运行"
+  }
+}

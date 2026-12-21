@@ -1,0 +1,69 @@
+{
+  "name": "exception",
+  "display_name": "异常专家",
+  "type": "expert",
+  "package_type": "agent_template",
+  "version": "1.0.0",
+  "summary": "插单、撤单、缺料、停机时算影响清单（哪几张单会晚、晚几天、是不是已确认的），给三个选项和各自代价，决定权交用户。",
+  "source": {
+    "dir": "agents/delivery-chain/agents/exception/",
+    "manifest": "agents/delivery-chain/agents/exception/manifest.json",
+    "persona": "agents/delivery-chain/agents/exception/persona/exception.md"
+  },
+  "install": [
+    "cp -r agents/delivery-chain/agents/exception/ <agent_group>/agents/",
+    "cp -r agents/delivery-chain/agents/scheduler/ <agent_group>/agents/",
+    "cp -r agents/skills/paper-box-scheduling/ <skills_dir>/"
+  ],
+  "dependencies": {
+    "experts": [
+      {"name": "scheduler", "required": true, "reason": "局部重排与影响清单靠它算"}
+    ],
+    "skills": [
+      {"name": "paper-box-scheduling", "required": true, "reason": "局部重排的算法"}
+    ],
+    "connectors": []
+  },
+  "events": ["插单", "撤单", "缺料", "停机"],
+  "io": {
+    "input": {
+      "event": "{type, order_id, qty, due, at}",
+      "snapshot_at": "datetime"
+    },
+    "output": {
+      "status": "ok | need_input",
+      "event": "{type, order_id, qty, due}",
+      "impact": "[{order_id, old, new, slip_days, confirmed}]",
+      "options": "[{name, cost, affects}]",
+      "recommend": "string?",
+      "recommend_reason": "string?",
+      "decision_owner": "user"
+    },
+    "envelope": ["status", "evidence", "uncertainty"]
+  },
+  "options_always_three": [
+    {"name": "加价保交期", "cost_kind": "加班或外协费用", "affects": "受影响订单不动"},
+    {"name": "降级排队", "cost_kind": "急单延后、客户关系", "affects": "急单自己"},
+    {"name": "拒单", "cost_kind": "释放物料预留、丢单", "affects": "本单"}
+  ],
+  "boundaries": [
+    "不自行决定加价、降级、拒单",
+    "不重排全厂，只重排受影响部分",
+    "不覆盖已发出的答复单；重排只出新版本，旧版本保留",
+    "不把预计影响写成已确定",
+    "三个选项必须都给出，不能只给推荐项",
+    "已确认订单受影响时必须单独标出违约风险",
+    "用户选定后才触发重排"
+  ],
+  "status_by_part": {
+    "role_and_contract": "done",
+    "impact_list": "done — 依赖 scheduler 的局部重排",
+    "cost_auto_calc": "pending — 现在按规则给区间；待实现插单跑三次引擎算真实代价"
+  },
+  "verified": {
+    "environment": "本机",
+    "what": "角色定义与输出契约通过专家团 65 项校验；影响清单依赖的局部重排在 scheduler 侧可跑",
+    "when": "2026-12-21",
+    "not_verified": "三个选项的代价数字尚未由引擎实算，答复里必须说明是区间而非精确值"
+  }
+}
