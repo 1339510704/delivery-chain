@@ -84,7 +84,7 @@ Leader 额外有 `AGENT.md`（团队怎么被带起来，与 persona 分工不�
 
 MCP stdio 服务，把交付链挂到 JiuwenSwarm 这类客户端上。
 
-只暴露 3 个工具（`ask` / `call_tool` / `list_tools`），底层 12 个工具按需取，
+只暴露 3 个工具（`ask` / `call_tool` / `list_tools`），底层 14 个工具按需取，
 上下文不随工具数增长。所有调用转发到运行中的工作台，保证客户端与界面拿到同一套结果。
 
 ### issue/PR

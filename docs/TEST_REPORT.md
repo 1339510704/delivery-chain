@@ -1,15 +1,30 @@
 # 测试报告
 
-> **2026-12-21 最新状态**
-> - 单元测试 `python -m unittest discover -s tests`：**81/81 通过**（2026-12-21 实测）。
->   构成：平台 6 + SAP 连接器 4 + RSI 4 + 任务引擎 8 + 业务执行闭环 12 + Agent 层 28 + OA 连接器 19。
+> **2026-12-22 最新状态**
+> - 单元测试 `python -m unittest discover -s tests`：**117/117 通过**（2026-12-22 实测，18~20 秒）。
+>   构成：平台 6 + SAP 连接器 4 + RSI 4 + 任务引擎 8 + 业务执行闭环 12 + Agent 层 28 + OA 连接器 19
+>   + **理论层 24**（`tests/test_theory.py`：蒙特卡洛 17 + 排队论 7）
+>   + **插单三方案 12**（`tests/test_scenarios.py`）。
 > - 端点冒烟（2026-12-21 实测，新端口独立启动）：`/api/health`、`/api/orders`、`/api/tasks`、`/api/tasks/<id>`、`/api/events`、`/api/closure/changes`、`/api/closure/change/<id>`、`/api/agents`、`/api/capabilities`、`/api/connections` 全部 200；`POST /api/tasks` 201；`POST /api/closure/plan` 201、`apply` 200、`rollback` 200。
-> - **Agent 调度层实测**（2026-12-21）：
->   - `scripts/smoke_tools.py`：12 个工具逐个真调，SAP 5 个 + OA 4 个全部 `mode=real`、通道 `openjiuwen_toolcard`；不存在的工具被正确拦截（`mode=rejected`）。
+> - **Agent 调度层实测**：
+>   - 工具总数 **14 个**（2026-12-22 加 `engine_insert_scenarios`、`engine_explain_redline` 两个引擎工具）。
+>     2026-12-22 直接逐工具构造 ToolCard + LocalFunction 验证：**14/14 全部绑定成功**。
+>   - `scripts/smoke_tools.py`（2026-12-21，本机已配 `config/sap.json`、`config/oa.json` 凭证）：
+>     当时 12 个工具逐个真调，SAP 5 个 + OA 4 个全部 `mode=real`、通道 `openjiuwen_toolcard`；
+>     不存在的工具被正确拦截（`mode=rejected`）。
+>   - **注意：本仓库只带 `config/*.example.json`，不带真实凭证。** 新克隆的环境跑
+>     `smoke_tools.py` 时 SAP/OA 会按设计返回 `mode=degraded`（提示未配置 ashost），
+>     编排层自动切到 `local_*` 演示工具——这是预期行为，不是故障。
+>   - 两个新引擎工具 2026-12-22 实测：
+>     `engine_explain_redline` 返回「85% → 5.67 倍等待膨胀、有效利用率 78.2%」；
+>     `engine_insert_scenarios`（3 万只插单）返回 Pareto 前沿 `[A, C]`，A 推迟 1 天 0 元 / C 丢单 10500 元。
 >   - `scripts/smoke_agent.py`：5 个真实问题全部走对意图并真调工具 —— 交期（查生产订单→跑排程，三档 11/16、11/16、11/17，把握度 0.75）、连通（SAP+OA 都通，OA userid 2433）、缺料（MDRS 6 条）、OA 流程（《38 集团-领料流程》当前节点「归档」，发起人 王丽华，4 节点 333 字段）、把握度（0.75）。
 >   - `scripts/verify_dispatch_ui.py`：真浏览器打开「Agent 调度」页，点「测连通」→ 渲染出 2 步调度链路 + 中文答复，页面无 JS 报错。
 >   - 新端点全部 200：`/api/agent/capabilities`、`/api/agent/tools`、`/api/agent/calls`、`/api/oa/status`、`/api/oa/workflow?requestid=12345`；`POST /api/agent/run` 返回完整编排结果。
->   - **启动耗时**：服务就绪 **1.7 秒**（2026-12-21 实测）。openJiuwen SDK 导入要 20 秒上下，已挪到后台线程；实测 20 秒后 `sdk_state` 从 `pending` 变 `ready`、`bound=12/12`，之后工具调用 `transport=openjiuwen_toolcard`。
+>   - **启动耗时**：服务就绪 **1.7 秒**（2026-12-21 实测）。openJiuwen SDK 导入要 20~50 秒
+>     （取决于磁盘缓存），已挪到后台线程；绑定完成后 `sdk_state` 从 `pending` 变 `ready`、
+>     `bound=14/14`（2026-12-22 实测 14/14），之后工具调用 `transport=openjiuwen_toolcard`。
+>     注意 `smoke_tools.py` 不等待后台线程，冷启动第一次跑会显示 `bound=0`，属脚本时序问题。
 >   - **模块实例一致性**：`TestModuleIdentity` 用 `assertIs` 比对象身份，确认 `agent_runtime` 与测试共用同一份 `tool_registry`（工具目录 / SDK 绑定表 / 调用日志三个容器）。这条防的是「两份模块各记各的状态」——症状是 capabilities 报 pending 但工具其实已经走 ToolCard。
 >   - **地址栏路由**：8 个 `#page` 直达对应视图、刷新保持当前页、无 JS 报错（`scripts/verify_routes.py`）。
 >   - **逐页 UI 体检**：11 个视图无横向溢出、无元素超界、无小于 11px 的字、列表容器都有内容（`scripts/audit_pages.py`）。

@@ -86,6 +86,10 @@ class PromiseCard:
     triggers: List[str] = field(default_factory=list)
     risks: List[str] = field(default_factory=list)
     schedule: List[ScheduleEntry] = field(default_factory=list)
+    # 蒙特卡洛：三档日期的兑现概率与客户要求日达成率
+    confidence_levels: Dict[str, float] = field(default_factory=dict)
+    p_on_due: Optional[float] = None
+    mc: Dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -95,6 +99,9 @@ class PromiseCard:
             "likely": self.likely.isoformat(),
             "latest": self.latest.isoformat(),
             "confidence": self.confidence,
+            "confidence_levels": self.confidence_levels,
+            "p_on_due": self.p_on_due,
+            "mc": self.mc,
             "conditions": self.conditions,
             "triggers": self.triggers,
             "risks": self.risks,

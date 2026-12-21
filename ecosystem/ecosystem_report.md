@@ -15,12 +15,12 @@
 | 专家团共享技能副本 | `agents/delivery-chain/skills/paper-box-scheduling/` | 同上 Skills 标准 | 与 `agents/skills/` 同源复制，供专家团包内自动加载 |
 | SAP ADT 只读连接器 | `connectors/sap_adt.py`（资产包 `ecosystem/connectors/sap-readonly/`） | 无（自研，走 SAP ADT REST） | 对 SAP 300 测试机只读拉取：生产订单 10 / 计划订单 10 / 净需求 6（2026-12-20） |
 | **OA 只读连接器** | `connectors/oa_e9.py`（资产包 `ecosystem/connectors/oa-e9-readonly/`） | 无（自研，走泛微 E9 WorkflowService SOAP） | 对 OA 测试机 oa-test.example.internal:8088 真连：`getUserId` 返回 2433、`getWorkflowRequest` 拿到真实流程（4 节点 / 333 表单字段）；19 个单测覆盖解析 |
-| **Agent 工具层** | `app/tool_registry.py` + `app/agent_runtime.py` | openJiuwen `ToolCard` / `LocalFunction` | 12 个工具全部绑定成功，调用 `transport=openjiuwen_toolcard`；Agent 按意图编排并逐步留痕 |
+| **Agent 工具层** | `app/tool_registry.py` + `app/agent_runtime.py` | openJiuwen `ToolCard` / `LocalFunction` | 14 个工具全部绑定成功，调用 `transport=openjiuwen_toolcard`；Agent 按意图编排并逐步留痕 |
 | Issue 草案 4 份 | `ecosystem/issues/` 下 4 份正文 | 上游 issue 模板 | **未提交**，索引见 [issue_drafts.md](issue_drafts.md) |
 | **PR 补丁（已就绪）** | `ecosystem/pr/0001-agent-group-skip-diagnostics.patch` | 上游仓库 | **未提交**。+55/−5 行，`git apply --check` 通过、真打上内容一致、行为不变；说明见 `ecosystem/pr/PR_DESCRIPTION.md` |
 | 专家：排产 `scheduler` | `ecosystem/experts/scheduler/` | `agent_template` 角色 + 依赖声明 | EXPERT.md 写清依赖、输入输出契约与边界；算法侧粗排细排可跑；专家团校验含本角色通过 |
 | 专家：异常 `exception` | `ecosystem/experts/exception/` | 同上 | 契约完成；**三选项的代价自动计算待实现**，现在给的是区间不是精确值 |
-| 插件：交付链 MCP | `ecosystem/plugins/deliverychain-mcp/`（实现 `integrations/mcp_server.py`） | MCP stdio，JSON-RPC 2.0 | initialize / tools/list / tools/call 实测通过；3 工具，底层 12 个工具按需取；转发到运行中的工作台 |
+| 插件：交付链 MCP | `ecosystem/plugins/deliverychain-mcp/`（实现 `integrations/mcp_server.py`） | MCP stdio，JSON-RPC 2.0 | initialize / tools/list / tools/call 实测通过；3 工具，底层 14 个工具按需取；转发到运行中的工作台 |
 
 `agents/manifest.json`（8 元素数组）保留原位：`app/server.py:118` 的 `/api/agents` 和
 `tests/test_platform.py:11`（断言长度 8）都在读它，删掉会打破现有测试。

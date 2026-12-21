@@ -6,7 +6,7 @@
 
 | 组件 | 状态 | 实测证据 |
 |---|---|---|
-| agent-core | **real_sdk** | `app/tool_registry.py` 里 12 个工具全部绑成 ToolCard + LocalFunction，调用时 `transport=openjiuwen_toolcard`；probe 走真排程，返回 SAP 300 测试机真实订单的三档交期（2026-12-21 实测 400000227273 → 11/16、11/16、11/17，把握度 0.75） |
+| agent-core | **real_sdk** | `app/tool_registry.py` 里 14 个工具全部绑成 ToolCard + LocalFunction，调用时 `transport=openjiuwen_toolcard`；probe 走真排程，返回 SAP 300 测试机真实订单的三档交期（2026-12-21 实测 400000227273 → 11/16、11/16、11/17，把握度 0.75） |
 | agent-memory | **real_sdk** | jiuwen_memory add + 关键词/向量混合 search 真实跑通，probe 命中 1 条 |
 | JiuwenSwarm | **real_sdk** | 读到包内 agent_template manifest，团队契约校验 valid=True，7+1 共 8 个 Agent |
 | agent-protocol | **real_sdk** | MCP JSON-RPC tools/call 真实调用 |

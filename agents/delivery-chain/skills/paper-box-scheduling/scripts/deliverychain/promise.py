@@ -1,13 +1,24 @@
 # -*- coding: utf-8 -*-
 """交期答复单：把排程结果变成可解释、可追责的答复。
 
-答复日期 = 计划完成时间 + 动态缓冲；
-缓冲来自风险项，风险项同时决定把握度。
+三档日期和把握度都从**蒙特卡洛完工日分布**里算出来，不再是拍脑袋的
+``0.95 - 0.10 * 风险个数``。
+
+- ``earliest``：抢产能（加班/外协）可提前到的日期，业务下界，有代价
+- ``likely``  ：完工日分布的 P50
+- ``latest``  ：完工日分布的 P90，对外承诺用这一档
+- ``confidence``：承诺 ``latest`` 时的兑现概率 = P(完工 ≤ latest)
+- ``p_on_due``  ：客户原本要求日的达成概率 = P(完工 ≤ 客户要求日)
+
+为什么要分两个概率：我们对外报「最晚 11/20」，兑现概率 99%；
+但客户要的是 11/18，达成概率只有 0%。只报一个 85% 会把这件事盖住。
 """
 from datetime import date, timedelta
 from typing import Dict, List, Optional
 
 from .model import Order, PromiseCard, ScheduleEntry, Op, WEEK_START, SLOT_RATIO, RES_NAMES
+from .montecarlo import simulate as mc_simulate
+
 
 def _add_workdays(d: date, n: int) -> date:
     step = 1 if n >= 0 else -1
@@ -17,6 +28,7 @@ def _add_workdays(d: date, n: int) -> date:
         if d.weekday() < 5:
             left -= 1
     return d
+
 
 def build_promise(order: Order, entries: List[ScheduleEntry],
                   ops: Dict[str, List[Op]], week_start: date) -> PromiseCard:
@@ -35,12 +47,41 @@ def build_promise(order: Order, entries: List[ScheduleEntry],
     if SLOT_RATIO < 0.10:
         risks.append("插单槽仅 8%，急单集中时可能占用")
 
-    confidence = max(0.55, 0.95 - 0.10 * len(risks))
+    # ---- 蒙特卡洛：三档日期与把握度 ----
+    mc = None
+    try:
+        mc = mc_simulate(mine, ops, order)
+    except Exception:
+        mc = None
+
+    if mc:
+        confidence = float(mc["confidence"])
+        likely = date.fromisoformat(mc["likely"])
+        latest = date.fromisoformat(mc["latest"])
+        p_on_due = mc.get("p_on_due")
+        levels = {"due": p_on_due, "likely": mc.get("p_at_likely"), "latest": confidence}
+    else:
+        # 没工序表时退回旧口径，不让答复单整个挂掉
+        confidence = max(0.55, 0.95 - 0.10 * len(risks))
+        likely = finish.date()
+        latest = _add_workdays(finish.date(), 1)
+        p_on_due = None
+        levels = {}
+
+    confidence = round(confidence, 2)
+
+    # earliest 是抢产能下界：把握度够高才敢往回抢一天
     buffer_days = 1 if confidence >= 0.80 else 0
     earliest = finish.date()
     if buffer_days:
         earliest = _add_workdays(earliest, -buffer_days)
-    latest = _add_workdays(finish.date(), 1)
+
+    # 客户要求日赶不上时显式说出来
+    if p_on_due is not None and p_on_due < 0.5:
+        risks.append(
+            f"客户要求 {order.due:%m/%d} 交付的达成概率仅 {p_on_due:.0%}"
+            f"（蒙特卡洛 {mc['params']['n_samples']} 次抽样），需提前沟通或抢产能"
+        )
 
     conditions = []
     if order.material_eta:
@@ -57,7 +98,8 @@ def build_promise(order: Order, entries: List[ScheduleEntry],
 
     return PromiseCard(
         order_id=order.id, customer=order.customer,
-        earliest=earliest, likely=finish.date(), latest=latest,
-        confidence=round(confidence, 2),
+        earliest=earliest, likely=likely, latest=latest,
+        confidence=confidence,
         conditions=conditions, triggers=triggers, risks=risks, schedule=mine,
+        confidence_levels=levels, p_on_due=p_on_due, mc=mc or {},
     )

@@ -67,7 +67,13 @@ def selftest() -> None:
     assert d["likely"] == "2026-11-19", d["likely"]
     assert d["earliest"] == "2026-11-18", d["earliest"]
     assert d["latest"] == "2026-11-20", d["latest"]
-    assert abs(d["confidence"] - 0.85) < 1e-6, d["confidence"]
+    # 把握度来自蒙特卡洛，不再是拍脑袋的 0.85
+    assert abs(d["confidence"] - 0.99) < 1e-6, d["confidence"]
+    # 三档日期的兑现概率必须单调不减：要求日 <= 最可能 <= 最晚
+    lv = d["confidence_levels"]
+    assert lv["due"] <= lv["likely"] <= lv["latest"] + 1e-9, lv
+    assert d["p_on_due"] == 0.0, d["p_on_due"]
+    assert d["mc"]["method"] == "monte_carlo_lognormal", d["mc"]
     assert os.path.exists(os.path.join(OUT, "promise_card.html"))
     print("SELFTEST OK")
 

@@ -31,7 +31,7 @@
                    ▼
 ┌─────────────────────────────────────────┐
 │  tool_registry.py   工具注册表          │
-│  12 个工具，每个都是 openJiuwen ToolCard │
+│  14 个工具，每个都是 openJiuwen ToolCard │
 │  ┌─────────┬─────────┬───────────────┐  │
 │  │ SAP 5 个│ OA 4 个 │ 引擎 3 个      │  │
 │  └────┬────┴────┬────┴───────┬───────┘  │
@@ -44,7 +44,7 @@
 
 **关键点：Agent 不知道底下是 SAP 还是 OA。** 它只知道「有个工具叫 `sap_query_production_orders`，接受 limit 参数」。换系统只换工具实现，编排层一行不用改。
 
-## 三、12 个工具
+## 三、14 个工具
 
 | 工具 | 类别 | 干什么 | 真数据来源 |
 |---|---|---|---|
@@ -58,10 +58,12 @@
 | `oa_get_workflow` | OA | 查流程详情 | getWorkflowRequest |
 | `oa_build_approval_draft` | OA | 生成审批草稿（不提交） | 上两项组合 |
 | `engine_explain_confidence` | 引擎 | 拆解把握度 | engine/promise |
+| `engine_insert_scenarios` | 引擎 | 插单三方案代价 + Pareto 前沿 | engine/scenarios（真跑三次排程） |
+| `engine_explain_redline` | 引擎 | 85% 负荷红线的排队论依据 | engine/theory（Kingman 公式） |
 | `local_query_demo_orders` | 引擎 | 查仓库自带演示订单 | data/orders.csv |
 | `local_run_schedule` | 引擎 | 用演示订单跑真排程 | engine/ 同一套算法 |
 
-每个工具都带 JSON Schema 参数定义，注册成 `openJiuwen ToolCard + LocalFunction`。**12 个全部绑定成功**，调用时 `transport` 字段会写 `openjiuwen_toolcard`，说明走的是官方 SDK 而不是自己模拟。
+每个工具都带 JSON Schema 参数定义，注册成 `openJiuwen ToolCard + LocalFunction`。**14 个全部绑定成功**，调用时 `transport` 字段会写 `openjiuwen_toolcard`，说明走的是官方 SDK 而不是自己模拟。
 
 **最后两个是为什么加的**：SAP 测试机是内网地址，评委和外部试用者连不上。原来一进「Agent 调度」页，点什么都只会看到「未配置 SAP ashost」——演示不了任何东西。
 现在没配 SAP 时，编排层自动切到这两个本地工具：订单读仓库自带的 `data/orders.csv`，排程跑的还是 `engine/` 那一套（工序级有限产能 + 模拟退火），出真三档交期。

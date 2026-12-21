@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from typing import Dict, List, Optional
 
 from .model import Order, PromiseCard, ScheduleEntry, Op, WEEK_START, SLOT_RATIO, RES_NAMES
+from .montecarlo import simulate as mc_simulate, explain as mc_explain
 
 def _add_workdays(d: date, n: int) -> date:
     step = 1 if n >= 0 else -1
@@ -36,7 +37,32 @@ def build_promise(order: Order, entries: List[ScheduleEntry],
     if SLOT_RATIO < 0.10:
         risks.append("插单槽仅 8%，急单集中时可能占用")
 
-    confidence = max(0.55, 0.95 - 0.10 * len(risks))
+    # ---- 把握度与三档日期：从蒙特卡洛完工日分布里算，不再拍脑袋 ----
+    # 旧做法 confidence = 0.95 - 0.10*风险个数，跟订单大小、机台稳定性、
+    # 原纸到没到都没关系，也看不出「这个订单其实赶不上要求日」。
+    mc = None
+    try:
+        mc = mc_simulate(mine, ops, order)
+    except Exception:
+        mc = None  # 没工序表时退回旧口径，不让答复单整个挂掉
+
+    if mc:
+        confidence = float(mc["confidence"])
+        likely = date.fromisoformat(mc["likely"])
+        latest = date.fromisoformat(mc["latest"])
+        p_on_due = mc.get("p_on_due")
+        levels = {
+            "due": p_on_due,
+            "likely": mc.get("p_at_likely"),
+            "latest": confidence,
+        }
+    else:
+        confidence = max(0.55, 0.95 - 0.10 * len(risks))
+        likely = finish.date()
+        latest = _add_workdays(finish.date(), 1)
+        p_on_due = None
+        levels = {}
+
     # RSI SkillCallOperator：生效规则在每次答复时自动合并（对应方案 5.1 on_before_call）
     rule_notes: List[str] = []
     seen_rules = set()
@@ -55,7 +81,13 @@ def build_promise(order: Order, entries: List[ScheduleEntry],
     earliest = finish.date()
     if buffer_days:
         earliest = _add_workdays(earliest, -buffer_days)
-    latest = _add_workdays(finish.date(), 1)
+
+    # 客户要求日赶不上时，必须显式说出来，不能只报一个好看的把握度
+    if p_on_due is not None and p_on_due < 0.5:
+        risks.append(
+            f"客户要求 {order.due:%m/%d} 交付的达成概率仅 {p_on_due:.0%}"
+            f"（蒙特卡洛 {mc['params']['n_samples']} 次抽样），需提前沟通或抢产能"
+        )
 
     conditions = []
     if order.material_eta:
@@ -72,8 +104,10 @@ def build_promise(order: Order, entries: List[ScheduleEntry],
 
     return PromiseCard(
         order_id=order.id, customer=order.customer,
-        earliest=earliest, likely=finish.date(), latest=latest,
+        earliest=earliest, likely=likely, latest=latest,
         confidence=round(confidence, 2),
         conditions=conditions + rule_notes, triggers=triggers,
         risks=risks + rule_notes, schedule=mine,
+        confidence_levels=levels, p_on_due=p_on_due,
+        mc=mc or {},
     )

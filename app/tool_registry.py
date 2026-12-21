@@ -274,6 +274,50 @@ def engine_explain_confidence(order_no: str = '', iters: int = 300) -> dict:
             'reasons': card.get('reasons') or []}
 
 
+def engine_insert_scenarios(qty: int = 10000, due: str = '', print_type: str = 'water',
+                            flute: str = 'B', material: str = '120+120+120',
+                            ups: int = 2, unfold_mm: int = 800,
+                            material_eta: str = '', priority: int = 9) -> dict:
+    """插单三方案：真跑三次排程算代价，再用 Pareto 支配挑出该摆给用户的选项。
+
+    以前三个方案的代价是写死的文字，这个工具把它算出来：
+    A 保交期 / B 降级排队 / C 拒单，各给「推迟天数 + 成本」两个目标，
+    被支配的方案剔掉，只留 Pareto 前沿。
+    """
+    from datetime import timedelta
+    from engine import model as M
+    from engine.scenarios import evaluate
+
+    data = ROOT / 'data'
+    try:
+        orders = M.load_orders(str(data / 'orders.csv'))
+        resources = M.load_resources(str(data / 'resources.csv'))
+        routing = M.load_routing(str(data / 'routing.csv'))
+    except Exception as exc:
+        return {'mode': 'error', 'error': f'读不到演示数据：{exc}'}
+    if not orders:
+        return {'mode': 'error', 'error': '演示订单为空（data/orders.csv）'}
+    if not due:
+        due = (M.WEEK_START + timedelta(days=4)).isoformat()
+    req = {'id': 'INSERT-TOOL', 'qty': int(qty), 'due': due,
+           'print_type': print_type, 'flute': flute, 'material': material,
+           'ups': int(ups), 'unfold_mm': int(unfold_mm),
+           'material_eta': material_eta or None, 'priority': int(priority)}
+    r = evaluate(orders, resources, routing, M.WEEK_START, req)
+    r['mode'] = 'local_demo'
+    r['source'] = 'data/orders.csv（仓库自带演示订单，非 SAP 真表）'
+    return r
+
+
+def engine_explain_redline(mean_service_min: float = 120.0) -> dict:
+    """解释 85% 负荷红线是怎么算出来的：Kingman 公式（VUT 方程）。"""
+    from engine.theory import justify_red_line, red_line_table
+    j = justify_red_line(mean_service_min=float(mean_service_min))
+    j['table'] = red_line_table(mean_service_min=float(mean_service_min))
+    j['mode'] = 'local'
+    return j
+
+
 # --------------------------------------------------------------------------
 # 注册表
 # --------------------------------------------------------------------------
@@ -354,6 +398,28 @@ register(ToolSpec(
     {'order_no': {'type': 'string', 'description': 'SAP 生产订单号，可留空'},
      'iters': {'type': 'integer', 'description': '退火迭代次数，默认 300'}},
     [], engine_explain_confidence, readonly=True, tags=['解释']))
+
+register(ToolSpec(
+    'engine_insert_scenarios', 'engine', '插单三方案代价',
+    '把一张插单按「保交期 / 降级排队 / 拒单」各排一遍，真算出推迟天数和额外成本，'
+    '再用 Pareto 支配剔掉明显更差的方案，只留前沿上的选项。',
+    {'qty': {'type': 'integer', 'description': '插单数量（只），默认 10000'},
+     'due': {'type': 'string', 'description': '要求交付日 YYYY-MM-DD，留空取本周内'},
+     'print_type': {'type': 'string', 'description': '印刷方式 water / offset，默认 water'},
+     'flute': {'type': 'string', 'description': '楞型，默认 B'},
+     'material': {'type': 'string', 'description': '原纸组合，默认 120+120+120'},
+     'ups': {'type': 'integer', 'description': '拼版数，默认 2'},
+     'unfold_mm': {'type': 'integer', 'description': '展开尺寸 mm，默认 800'},
+     'material_eta': {'type': 'string', 'description': '原纸到货日 YYYY-MM-DD，可留空'},
+     'priority': {'type': 'integer', 'description': '优先级，默认 9'}},
+    [], engine_insert_scenarios, readonly=True, tags=['排程', '决策']))
+
+register(ToolSpec(
+    'engine_explain_redline', 'engine', '负荷红线依据',
+    '用排队论（Kingman 公式 / VUT 方程）解释为什么周负荷红线定在 85%：'
+    '给出各利用率下的等待时间放大倍数，以及预留插单槽后的有效利用率。',
+    {'mean_service_min': {'type': 'number', 'description': '平均加工时间（分钟），默认 120'}},
+    [], engine_explain_redline, readonly=True, tags=['解释', '理论']))
 
 
 # --------------------------------------------------------------------------
