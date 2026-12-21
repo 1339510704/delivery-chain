@@ -1,10 +1,16 @@
 # 测试报告
 
 > **2026-12-22 最新状态**
-> - 单元测试 `python -m unittest discover -s tests`：**117/117 通过**（2026-12-22 实测，18~20 秒）。
+> - 单元测试 `python -m unittest discover -s tests`：**126/126 通过**（2026-12-22 实测，25.2 秒）。
 >   构成：平台 6 + SAP 连接器 4 + RSI 4 + 任务引擎 8 + 业务执行闭环 12 + Agent 层 28 + OA 连接器 19
 >   + **理论层 24**（`tests/test_theory.py`：蒙特卡洛 17 + 排队论 7）
->   + **插单三方案 12**（`tests/test_scenarios.py`）。
+>   + **插单三方案 12**（`tests/test_scenarios.py`）
+>   + **CP-SAT 下界 9**（`tests/test_cpsat.py`：建模正确性 4 + 与退火对比 5）。
+> - **CP-SAT 最优性验证**（2026-12-22 实测，演示 7 单 / 5 台瓶颈机台）：
+>   perm 模式 CP-SAT 证到最优值 **2136.712**，模拟退火成本 **2136.7** → **gap 0.00%**，
+>   即退火解就是该解空间的全局最优（不是"接近"）。
+>   relaxed 模式（允许每台机台独立排序）最优 **1036.638**，说明排列表示本身让掉 51.5% 成本空间。
+>   求解耗时：perm 6.5 秒 / relaxed 3.3 秒，均 `status=OPTIMAL`。
 > - 端点冒烟（2026-12-21 实测，新端口独立启动）：`/api/health`、`/api/orders`、`/api/tasks`、`/api/tasks/<id>`、`/api/events`、`/api/closure/changes`、`/api/closure/change/<id>`、`/api/agents`、`/api/capabilities`、`/api/connections` 全部 200；`POST /api/tasks` 201；`POST /api/closure/plan` 201、`apply` 200、`rollback` 200。
 > - **Agent 调度层实测**：
 >   - 工具总数 **14 个**（2026-12-22 加 `engine_insert_scenarios`、`engine_explain_redline` 两个引擎工具）。
