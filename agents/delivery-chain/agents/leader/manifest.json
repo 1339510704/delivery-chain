@@ -1,0 +1,8 @@
+{
+  "package_type": "agent_template",
+  "name": "leader",
+  "display_name": {"zh": "总管", "en": "Team Lead"},
+  "display_description": {"zh": "拆任务、分派、复核、汇总，冲突上交用户", "en": "Plan, dispatch, review, and escalate conflicts"},
+  "description": "编排 7 个专家完成交期承诺，复核每份结论的证据，把无法裁决的分歧原样交给用户",
+  "persona": {"dir": "./persona"}
+}

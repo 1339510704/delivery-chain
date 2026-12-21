@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #0b1724;
+        --panel: #10243b;
+        --ink: #ffffff;
+        --sub: #c3d2e0;
+        --dim: #9db2c8;
+        --orange: #ff7a1a;
+        --teal: #2fd0b0;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--ground);
+        font-family: sans-serif;
+        color: var(--ink);
+      }
+      .layer { position: absolute; inset: 0; }
+      .fill { position: absolute; inset: 0; background: var(--ground); }
+
+      /* 底部进度线：全片连续推进，保证画面一直在动 */
+      #progTrack {
+        position: absolute;
+        left: 0; right: 0; bottom: 0;
+        height: 6px;
+        background: rgba(255, 255, 255, 0.10);
+      }
+      #progFill {
+        position: absolute;
+        left: 0; top: 0; bottom: 0;
+        width: 100%;
+        background: var(--orange);
+        transform-origin: left center;
+      }
+
+      .stage { position: absolute; inset: 0; }
+      .pad { position: absolute; left: 96px; right: 96px; }
+      .kicker {
+        font-size: 28px;
+        letter-spacing: 0.26em;
+        color: var(--orange);
+        font-weight: 700;
+      }
+      .h1 { font-size: 88px; font-weight: 800; line-height: 1.14; letter-spacing: -0.01em; }
+      .h2 { font-size: 62px; font-weight: 800; line-height: 1.2; }
+      .lead { font-size: 36px; line-height: 1.55; color: var(--sub); }
+      .note { font-size: 28px; line-height: 1.5; color: var(--dim); }
+      .accent { color: var(--orange); }
+      .teal { color: var(--teal); }
+      .rule { height: 4px; background: var(--orange); width: 120px; }
+
+      .shotWrap { position: absolute; inset: 0; overflow: hidden; }
+      .shot { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; display: block; }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          to top,
+          rgba(11, 23, 36, 0.97) 0%,
+          rgba(11, 23, 36, 0.88) 22%,
+          rgba(11, 23, 36, 0.10) 52%,
+          rgba(11, 23, 36, 0.55) 100%
+        );
+      }
+      .capBar { position: absolute; left: 96px; right: 96px; bottom: 76px; }
+      .capTitle { font-size: 56px; font-weight: 800; line-height: 1.2; }
+      .capSub { font-size: 30px; color: var(--sub); margin-top: 16px; line-height: 1.5; }
+      .chip {
+        display: inline-block;
+        font-size: 28px;
+        font-weight: 700;
+        color: var(--orange);
+        border: 2px solid rgba(255, 122, 26, 0.55);
+        border-radius: 999px;
+        padding: 8px 24px;
+        letter-spacing: 0.10em;
+        margin-bottom: 20px;
+      }
+
+      .stats { position: absolute; left: 96px; right: 96px; display: flex; gap: 26px; }
+      .stat {
+        flex: 1;
+        background: rgba(16, 36, 59, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        border-radius: 16px;
+        padding: 26px 30px;
+      }
+      .statN { font-size: 66px; font-weight: 800; line-height: 1; }
+      .statL { font-size: 28px; color: var(--sub); margin-top: 12px; line-height: 1.35; }
+
+      .rows { position: absolute; left: 96px; right: 96px; }
+      .row {
+        display: flex;
+        align-items: baseline;
+        gap: 22px;
+        padding: 18px 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      }
+      .rowIdx { font-size: 28px; color: var(--dim); width: 50px; font-weight: 700; }
+      .rowTxt { font-size: 42px; font-weight: 600; }
+
+      .steps { position: absolute; left: 96px; right: 96px; display: flex; gap: 20px; }
+      .step {
+        flex: 1;
+        background: rgba(16, 36, 59, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        border-radius: 16px;
+        padding: 24px 24px 26px;
+      }
+      .stepN { font-size: 28px; color: var(--orange); font-weight: 700; letter-spacing: 0.16em; }
+      .stepT { font-size: 32px; font-weight: 700; margin-top: 10px; line-height: 1.28; }
+      .stepD { font-size: 28px; color: var(--dim); margin-top: 10px; line-height: 1.4; }
+
+      .center {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+    data-duration="179"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- 常驻背景 + 全片进度线 -->
+      <div class="clip layer" data-start="0" data-duration="179" data-track-index="0">
+        <div class="fill"></div>
+        <div id="progTrack"><div id="progFill"></div></div>
+      </div>
+
+      <!-- 中文配音：每段都落在自己场景窗口内（scripts/make_voice.py 生成并校验） -->
+      <audio id="vo1" src="assets/voice/v01.mp3" data-start="0.4" data-duration="8.5"></audio>
+      <audio id="vo2" src="assets/voice/v02.mp3" data-start="10.2" data-duration="13.3"></audio>
+      <audio id="vo3" src="assets/voice/v03.mp3" data-start="26.6" data-duration="9.0"></audio>
+      <audio id="vo4" src="assets/voice/v04.mp3" data-start="42.6" data-duration="17.0"></audio>
+      <audio id="vo5" src="assets/voice/v05.mp3" data-start="70.6" data-duration="18.7"></audio>
+      <audio id="vo6" src="assets/voice/v06.mp3" data-start="100.6" data-duration="15.7"></audio>
+      <audio id="vo7" src="assets/voice/v07.mp3" data-start="124.8" data-duration="20.4"></audio>
+      <audio id="vo8" src="assets/voice/v08.mp3" data-start="150.4" data-duration="10.2"></audio>
+      <audio id="vo9" src="assets/voice/v09.mp3" data-start="161.4" data-duration="8.6"></audio>
+      <audio id="vo10" src="assets/voice/v10.mp3" data-start="170.4" data-duration="8.6"></audio>
+
+      <!-- 01 封面 0-10 -->
+      <div class="clip layer" data-start="0" data-duration="10" data-track-index="1">
+        <div id="st1" class="stage">
+          <div class="center">
+            <div id="c1k" class="kicker">openJiuwen 智能体创新大赛</div>
+            <div id="c1t" class="h1" style="margin-top: 26px; font-size: 132px">交付链</div>
+            <div id="c1r" class="rule" style="margin: 34px 0 30px"></div>
+            <div id="c1s" class="lead">纸箱包装厂的交期承诺专家团</div>
+            <div id="c1f" class="note" style="margin-top: 60px">交付链队 · 2026-12-21</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 02 痛点 10-26 -->
+      <div class="clip layer" data-start="10" data-duration="16" data-track-index="1">
+        <div id="st2" class="stage">
+          <div class="pad" style="top: 120px">
+            <div id="p2k" class="kicker">今天的样子</div>
+            <div id="p2h" class="h2" style="margin-top: 20px">客户问「这张单哪天能交」</div>
+          </div>
+          <div class="rows" style="top: 344px">
+            <div id="p2r1" class="row"><div class="rowIdx">01</div><div class="rowTxt">查 ERP 里的订单和库存</div></div>
+            <div id="p2r2" class="row"><div class="rowIdx">02</div><div class="rowTxt">打电话问车间机台排到哪了</div></div>
+            <div id="p2r3" class="row"><div class="rowIdx">03</div><div class="rowTxt">翻供应商确认原纸什么时候到</div></div>
+            <div id="p2r4" class="row" style="border-bottom: none"><div class="rowIdx">04</div><div class="rowTxt">再凭经验估一个日子写进合同</div></div>
+          </div>
+          <div class="stats" style="top: 742px">
+            <div id="p2s1" class="stat"><div class="statN accent">5</div><div class="statL">个系统来回查</div></div>
+            <div id="p2s2" class="stat"><div class="statN accent">8</div><div class="statL">通电话才能问清</div></div>
+            <div id="p2s3" class="stat"><div class="statN accent">半天</div><div class="statL">还是给不出一句准话</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 03 总览 26-42 -->
+      <div class="clip layer" data-start="26" data-duration="16" data-track-index="1">
+        <div class="shotWrap" data-layout-allow-overflow>
+          <img id="s3img" class="shot" data-layout-allow-occlusion src="assets/01_overview.png" alt="" />
+          <div class="scrim"></div>
+          <div class="capBar">
+            <div id="s3c" class="chip">一个工作台</div>
+            <div id="s3t" class="capTitle">从询单承诺到客户到货，一条线看全</div>
+            <div id="s3s" class="capSub">交付总览 · 订单跟踪 · 交期决策 · 任务中心 · 执行闭环 · 调用审计</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 04 SAP 真数据 42-70 -->
+      <div class="clip layer" data-start="42" data-duration="28" data-track-index="1">
+        <div class="shotWrap" data-layout-allow-overflow>
+          <img id="s4img" class="shot" data-layout-allow-occlusion src="assets/03_sap_loaded.png" alt="" />
+          <div class="scrim"></div>
+          <div class="stats" style="top: 84px">
+            <div id="s4a" class="stat"><div class="statN accent">10</div><div class="statL">生产订单 · AFKO / AFPO</div></div>
+            <div id="s4b" class="stat"><div class="statN accent">10</div><div class="statL">计划订单 · PLAF</div></div>
+            <div id="s4c" class="stat"><div class="statN accent">6</div><div class="statL">净需求 · MDRS</div></div>
+          </div>
+          <div class="capBar">
+            <div id="s4c2" class="chip">SAP 300 测试机</div>
+            <div id="s4t" class="capTitle">不是编的，是测试机的真表</div>
+            <div id="s4s" class="capSub">单号、物料、数量、日期全部来自 SAP 真数据；标准库直连，不装重依赖，只读不写</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 05 真排程 70-100 -->
+      <div class="clip layer" data-start="70" data-duration="30" data-track-index="1">
+        <div class="shotWrap" data-layout-allow-overflow>
+          <img id="s5img" class="shot" data-layout-allow-occlusion src="assets/04_schedule_result.png" alt="" />
+          <div class="scrim"></div>
+          <div class="stats" style="top: 84px">
+            <div id="s5a" class="stat"><div class="statN">11/16</div><div class="statL">最早</div></div>
+            <div id="s5b" class="stat"><div class="statN teal">11/16</div><div class="statL">最可能</div></div>
+            <div id="s5c" class="stat"><div class="statN">11/17</div><div class="statL">最晚</div></div>
+            <div id="s5d" class="stat"><div class="statN accent">75%</div><div class="statL">把握度 · 可拆解</div></div>
+          </div>
+          <div class="capBar">
+            <div id="s5c2" class="chip">工序级有限产能 + 模拟退火</div>
+            <div id="s5t" class="capTitle">日期是算出来的，不是模型编的</div>
+            <div id="s5s" class="capSub">分钟精度、机台互斥、换型时间都算进去；大模型只负责听懂问题和解释原因</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 06 RSI 100-124 -->
+      <div class="clip layer" data-start="100" data-duration="24" data-track-index="1">
+        <div class="shotWrap" data-layout-allow-overflow>
+          <img id="s6img" class="shot" data-layout-allow-occlusion src="assets/05_audit_rsi.png" alt="" />
+          <div class="scrim"></div>
+          <div class="capBar">
+            <div id="s6c" class="chip">经验成长闭环</div>
+            <div id="s6t" class="capTitle">偏差沉淀成规则，但规则不能自己改</div>
+            <div id="s6s" class="capSub">识别候选 → 人工审批 → 生效 → 回写把握度：规则生效后 0.75 降到 0.67，答复单写明原因</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 07 执行闭环 124-150 -->
+      <div class="clip layer" data-start="124" data-duration="26" data-track-index="1">
+        <div class="shotWrap" data-layout-allow-overflow>
+          <img id="s7img" class="shot" data-layout-allow-occlusion src="assets/06_closure.png" alt="" />
+          <div class="scrim"></div>
+          <div class="steps" style="bottom: 300px">
+            <div id="s7a" class="step"><div class="stepN">01</div><div class="stepT">生成变更单</div><div class="stepD">带 BAPI 参数与前置校验</div></div>
+            <div id="s7b" class="step"><div class="stepN">02</div><div class="stepT">人工审批执行</div><div class="stepD">本地真写排期与状态</div></div>
+            <div id="s7c" class="step"><div class="stepN">03</div><div class="stepT">审计留痕</div><div class="stepD">每步谁做的、何时</div></div>
+            <div id="s7d" class="step"><div class="stepN">04</div><div class="stepT">可回滚</div><div class="stepD">仅已执行的能回滚</div></div>
+          </div>
+          <div class="capBar" style="bottom: 70px">
+            <div id="s7t" class="capTitle" style="font-size: 48px">算出来的日期，变成系统里真发生的事</div>
+            <div id="s7s" class="capSub">SAP 侧只读：写回单带完整 BAPI 参数，审批后由有权限账号执行</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 08a Agent 调度（交期）150-161 -->
+      <div class="clip layer" data-start="150" data-duration="11" data-track-index="1">
+        <div class="shotWrap" data-layout-allow-overflow>
+          <img id="s8img" class="shot" data-layout-allow-occlusion src="assets/11_dispatch_date.png" alt="" />
+          <div class="scrim"></div>
+          <div class="stats" style="top: 84px">
+            <div id="s8a" class="stat"><div class="statN accent">12</div><div class="statL">个工具 · 全是 ToolCard</div></div>
+            <div id="s8b" class="stat"><div class="statN">5</div><div class="statL">SAP · 连通/订单/需求/排程</div></div>
+            <div id="s8c" class="stat"><div class="statN teal">7</div><div class="statL">OA 与引擎 · 流程/草稿/排程</div></div>
+          </div>
+          <div class="capBar">
+            <div id="s8c2" class="chip">Agent 调度</div>
+            <div id="s8t" class="capTitle">不是 Python 在取数，是 Agent 在调工具</div>
+            <div id="s8s" class="capSub">问它哪天能交，它自己决定调「查生产订单 → 跑排程」，每步为什么调、多久、真还是降级都写着</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 08b Agent 调度（OA）161-170 -->
+      <div class="clip layer" data-start="161" data-duration="9" data-track-index="1">
+        <div class="shotWrap" data-layout-allow-overflow>
+          <img id="s8d" class="shot" data-layout-allow-occlusion src="assets/10_dispatch_oa.png" alt="" />
+          <div class="scrim"></div>
+          <div class="stats" style="top: 84px">
+            <div id="s8e" class="stat"><div class="statN accent">3</div><div class="statL">步 · 转ID → 查流程 → 草稿</div></div>
+            <div id="s8f" class="stat"><div class="statN">333</div><div class="statL">表单字段 · 真流程数据</div></div>
+            <div id="s8g" class="stat"><div class="statN teal">1.8s</div><div class="statL">三步跑完</div></div>
+          </div>
+          <div class="capBar">
+            <div id="s8h" class="chip">同一个入口，换个系统</div>
+            <div id="s8i" class="capTitle">OA 也是它自己调，编排层一行没改</div>
+            <div id="s8j" class="capSub">换一套 ERP 只换连接器；审批只生成草稿，真提交要人在 OA 确认</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 09 收尾 170-180 -->
+      <div class="clip layer" data-start="170" data-duration="9" data-track-index="1">
+        <div id="st9" class="stage">
+          <div class="center">
+            <div id="c9r" class="rule" style="margin-bottom: 38px"></div>
+            <div id="c9t" class="h1" style="font-size: 76px; line-height: 1.28">让每一个交期承诺</div>
+            <div id="c9t2" class="h1" style="font-size: 76px; line-height: 1.28; margin-top: 6px">都有据可查、有责可追</div>
+            <div id="c9f" class="note" style="margin-top: 52px">交付链队 · openJiuwen 智能体创新大赛</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      const fade = (sel, at, dur = 0.7, y = 26) => {
+        tl.fromTo(sel, { opacity: 0, y: y }, { opacity: 1, y: 0, duration: dur, ease: "power2.out" }, at);
+      };
+      // 首帧就要有内容：起手就给一点不透明度，不从全透明进
+      const enter = (sel, at, dur = 0.8, y = 26) => {
+        tl.fromTo(sel, { opacity: 0.28, y: y }, { opacity: 1, y: 0, duration: dur, ease: "power2.out" }, at);
+      };
+      const drift = (sel, from, dur, sc = 1.025) => {
+        tl.fromTo(sel, { scale: 1 }, { scale: sc, duration: dur, ease: "none", transformOrigin: "50% 50%" }, from);
+      };
+
+      /* 全片进度线：180 秒持续推进，画面永远在动 */
+      tl.fromTo("#progFill", { scaleX: 0 }, { scaleX: 1, duration: 180, ease: "none", transformOrigin: "left center" }, 0);
+
+      /* 01 封面 0-10 —— 首帧即有标题 */
+      enter("#c1k", 0, 0.8, 14);
+      enter("#c1t", 0.06, 1.0, 30);
+      tl.fromTo("#c1r", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power3.out", transformOrigin: "left center" }, 0.9);
+      fade("#c1s", 1.3, 0.7, 20);
+      fade("#c1f", 1.9, 0.6, 14);
+      drift("#st1", 2.2, 7.6, 1.03);
+
+      /* 02 痛点 10-26 */
+      enter("#p2k", 10.1, 0.6, 14);
+      enter("#p2h", 10.4, 0.8, 22);
+      [["#p2r1", 11.5], ["#p2r2", 12.2], ["#p2r3", 12.9], ["#p2r4", 13.6]].forEach(([s, t]) => fade(s, t, 0.6, 20));
+      fade("#p2s1", 15.1, 0.6, 22);
+      fade("#p2s2", 15.7, 0.6, 22);
+      fade("#p2s3", 16.3, 0.7, 22);
+      drift("#st2", 17.2, 8.6, 1.022);
+
+      /* 03 总览 26-42 */
+      tl.fromTo("#s3img", { scale: 1.06, transformOrigin: "58% 42%" }, { scale: 1.14, duration: 16, ease: "none" }, 26);
+      fade("#s3c", 26.6, 0.6, 14);
+      fade("#s3t", 27.0, 0.8, 22);
+      fade("#s3s", 27.7, 0.7, 18);
+
+      /* 04 SAP 真数据 42-70 */
+      tl.fromTo("#s4img", { scale: 1.05, transformOrigin: "50% 18%" }, { scale: 1.13, duration: 28, ease: "none" }, 42);
+      fade("#s4a", 42.6, 0.6, 18);
+      fade("#s4b", 43.1, 0.6, 18);
+      fade("#s4c", 43.6, 0.6, 18);
+      fade("#s4c2", 45.2, 0.6, 12);
+      fade("#s4t", 45.6, 0.8, 22);
+      fade("#s4s", 46.4, 0.7, 18);
+
+      /* 05 真排程 70-100 */
+      tl.fromTo("#s5img", { scale: 1.04, transformOrigin: "50% 78%" }, { scale: 1.13, duration: 30, ease: "none" }, 70);
+      fade("#s5a", 70.6, 0.6, 18);
+      fade("#s5b", 71.1, 0.6, 18);
+      fade("#s5c", 71.6, 0.6, 18);
+      fade("#s5d", 72.3, 0.7, 18);
+      fade("#s5c2", 74.0, 0.6, 12);
+      fade("#s5t", 74.4, 0.8, 22);
+      fade("#s5s", 75.2, 0.7, 18);
+
+      /* 06 RSI 100-124 */
+      tl.fromTo("#s6img", { scale: 1.05, transformOrigin: "50% 50%" }, { scale: 1.14, duration: 24, ease: "none" }, 100);
+      fade("#s6c", 100.6, 0.6, 12);
+      fade("#s6t", 101.0, 0.8, 22);
+      fade("#s6s", 101.9, 0.7, 18);
+
+      /* 07 执行闭环 124-150 */
+      tl.fromTo("#s7img", { scale: 1.05, transformOrigin: "50% 40%" }, { scale: 1.13, duration: 26, ease: "none" }, 124);
+      [["#s7a", 124.8], ["#s7b", 125.5], ["#s7c", 126.2], ["#s7d", 126.9]].forEach(([s, t]) => fade(s, t, 0.6, 24));
+      fade("#s7t", 128.4, 0.8, 20);
+      fade("#s7s", 129.2, 0.7, 16);
+
+      /* 08a Agent 调度（交期）150-161 */
+      tl.fromTo("#s8img", { scale: 1.04, transformOrigin: "50% 40%" }, { scale: 1.11, duration: 11, ease: "none" }, 150);
+      fade("#s8a", 150.5, 0.6, 18);
+      fade("#s8b", 151.0, 0.6, 18);
+      fade("#s8c", 151.5, 0.6, 18);
+      fade("#s8c2", 152.6, 0.6, 12);
+      fade("#s8t", 153.0, 0.8, 22);
+      fade("#s8s", 153.8, 0.7, 18);
+
+      /* 08b Agent 调度（OA）161-170 */
+      tl.fromTo("#s8d", { scale: 1.04, transformOrigin: "50% 40%" }, { scale: 1.11, duration: 9, ease: "none" }, 161);
+      fade("#s8e", 161.5, 0.6, 18);
+      fade("#s8f", 162.0, 0.6, 18);
+      fade("#s8g", 162.5, 0.6, 18);
+      fade("#s8h", 163.4, 0.6, 12);
+      fade("#s8i", 163.8, 0.8, 22);
+      fade("#s8j", 164.5, 0.7, 18);
+
+      /* 09 收尾 170-180 */
+      tl.fromTo("#c9r", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: "power3.out", transformOrigin: "center" }, 170.2);
+      enter("#c9t", 170.5, 0.8, 24);
+      enter("#c9t2", 171.0, 0.8, 24);
+      fade("#c9f", 172.0, 0.7, 16);
+      drift("#st9", 172.4, 7.6, 1.028);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

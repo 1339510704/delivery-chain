@@ -1,1 +1,22 @@
-Flask>=3.0,<4.0
+# 交付链 DEMO v1.2.0 依赖清单
+#
+# 核心工作台（Web + REST + SQLite + MCP stdio）只用 Python 3.11+ 标准库，
+# 不装任何东西也能跑：run_windows.bat / run_mac_linux.sh。
+#
+# 下面都是可选增强，按需安装；全部单个包 < 1GB，也不会一次拉超过 1GB。
+# 本机实测已装：Flask 3.1.3 / mcp 1.26.0 / requests 2.34.2 / pyodbc 5.3.0 /
+#              openjiuwen 0.1.21 / workswarm 0.2.9（import 名 jiuwenswarm）。
+
+# 1) MCP 官方 SDK：想用真正的 mcp 客户端接入时装（本项目自带零依赖 stdio 版，可不装）
+mcp>=1.26,<3
+
+# 2) 企业连接器可选依赖
+requests>=2.31,<3                 # REST / OData 连接器（标准库 urllib 也能跑）
+pyodbc>=5.2,<6                    # 只读 SQL 连接器（机器已装）
+# pyrfc>=3.0                      # SAP RFC：需 SAP NetWeaver RFC SDK，体积和授权限制，默认不装
+
+# 3) JiuwenSwarm / openJiuwen（多 Agent 真实编排，需模型 Key，体积大，按需装）
+# 本机已有 workswarm==0.2.9 / openjiuwen==0.1.21：
+#   pip install workswarm==0.2.9
+# 注意：import 名是 jiuwenswarm，不是 workswarm；完整 channel CLI 还需要
+#       openjiuwen-agent-gateway、portalocker 等依赖，缺模型 Key 时不必装。

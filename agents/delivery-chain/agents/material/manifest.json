@@ -1,0 +1,8 @@
+{
+  "package_type": "agent_template",
+  "name": "material",
+  "display_name": {"zh": "物料专家", "en": "Material Specialist"},
+  "display_description": {"zh": "BOM 展开、MRP 净需求与 ATP 齐套", "en": "BOM explosion, MRP and ATP check"},
+  "description": "算清原纸净需求与库存、在途、替代料，给出齐套结论或替代到货日",
+  "persona": {"dir": "./persona"}
+}

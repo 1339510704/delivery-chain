@@ -1,9 +1,6 @@
-FROM python:3.13-slim
+FROM python:3.12-slim
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY src/ ./src/
-COPY integrations/ ./integrations/
-COPY agents/ ./agents/
-EXPOSE 5000
-CMD ["python", "src/app.py"]
+COPY . .
+ENV DELIVERY_HOST=0.0.0.0 DELIVERY_PORT=8765
+EXPOSE 8765
+CMD ["python","app/server.py"]

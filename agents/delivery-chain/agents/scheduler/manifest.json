@@ -1,0 +1,8 @@
+{
+  "package_type": "agent_template",
+  "name": "scheduler",
+  "display_name": {"zh": "排产专家", "en": "Scheduling Specialist"},
+  "display_description": {"zh": "RCCP 粗排与瓶颈机台细排", "en": "RCCP coarse and bottleneck fine scheduling"},
+  "description": "用 paper-box-scheduling 做粗排找窗口、瓶颈机台细排与局部重排，输出机台时间段",
+  "persona": {"dir": "./persona"}
+}

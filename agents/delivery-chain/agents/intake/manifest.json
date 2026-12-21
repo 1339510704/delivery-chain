@@ -1,0 +1,8 @@
+{
+  "package_type": "agent_template",
+  "name": "intake",
+  "display_name": {"zh": "接单专家", "en": "Intake Specialist"},
+  "display_description": {"zh": "解析订单与客户要求，缺字段列清单退回", "en": "Parse orders and flag missing fields"},
+  "description": "把原始询单变成可进入后续流程的结构化订单，标注急单、大单、新客户",
+  "persona": {"dir": "./persona"}
+}

@@ -1,0 +1,20 @@
+{
+  "name": "delivery-chain",
+  "package_type": "agent_group",
+  "description": "纸箱包装厂交期承诺专家团：接单、商务、报价、物料、排产、答复与异常处理",
+  "display_name": {"zh": "交付链专家团", "en": "Delivery Chain Team"},
+  "display_description": {"zh": "纸箱交期承诺与排产协同", "en": "Paper-box delivery promise team"},
+  "instruction": "leader 明确目标并分派任务；成员按职责返回结论、证据与不确定性，缺信息时回 leader 要，不自行编造；商务、报价、物料三条结论由 leader 汇总后再进排产；交期与排期由 paper-box-scheduling 的确定性算法计算，大模型只做识别与解释；结论冲突时 leader 原样列出矛盾点交用户裁决，不替用户拍板；对外承诺必须带三档日期、把握度、前提条件与重排触发条件。",
+  "agents": ["leader", "intake", "business", "pricing", "material", "scheduler", "reply", "exception"],
+  "skills": ["paper-box-scheduling"],
+  "tags": [
+    {"zh": "制造业", "en": "Manufacturing"},
+    {"zh": "供应链", "en": "Supply Chain"},
+    {"zh": "排程", "en": "Scheduling"}
+  ],
+  "quick_inputs": [
+    {"zh": "订单 20261100187 华东食品 5 万只，要求 11/18 交，能不能接、哪天交", "en": "Order 20261100187, 50k boxes, due 11/18 — accept and when"},
+    {"zh": "插一张 1 万只急单，会影响哪些已排订单，给我三个选项", "en": "Insert a 10k rush order; which scheduled orders slip, give me three options"},
+    {"zh": "查一下瓦线 W1 未来一周的负荷", "en": "Check corrugator W1 load for next week"}
+  ]
+}

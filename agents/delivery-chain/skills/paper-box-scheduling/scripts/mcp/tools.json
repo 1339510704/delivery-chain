@@ -1,0 +1,32 @@
+[
+  {
+    "name": "check_window",
+    "description": "粗排：给订单号，返回最早可行周与瓶颈负荷率",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"order_id": {"type": "string", "description": "11 位订单流水号"}},
+      "required": ["order_id"]
+    }
+  },
+  {
+    "name": "commit_order",
+    "description": "细排并生成交期答复单：最早/最可能/最晚、把握度、前提条件",
+    "inputSchema": {
+      "type": "object",
+      "properties": {"order_id": {"type": "string"}},
+      "required": ["order_id"]
+    }
+  },
+  {
+    "name": "check_load",
+    "description": "查某台机在未来一周的负荷，供其他 Agent 判断能否插单",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "resource": {"type": "string", "enum": ["W1", "P1", "P2", "D1", "G1"]},
+        "week_start": {"type": "string", "description": "周一日期，YYYY-MM-DD"}
+      },
+      "required": ["resource"]
+    }
+  }
+]

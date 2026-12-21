@@ -1,0 +1,8 @@
+{
+  "package_type": "agent_template",
+  "name": "pricing",
+  "display_name": {"zh": "报价专家", "en": "Pricing Specialist"},
+  "display_description": {"zh": "原纸、工时、损耗、运费与毛利底线", "en": "Cost build-up and margin floor"},
+  "description": "核算一张单的成本和毛利，给出可接价格或不可接的原因与建议",
+  "persona": {"dir": "./persona"}
+}

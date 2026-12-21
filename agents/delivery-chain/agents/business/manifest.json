@@ -1,0 +1,8 @@
+{
+  "package_type": "agent_template",
+  "name": "business",
+  "display_name": {"zh": "商务审批专家", "en": "Business Approval Specialist"},
+  "display_description": {"zh": "MOQ、拼单、信用账期与审批权限", "en": "MOQ, bundling, credit and approval limits"},
+  "description": "判断订单在商务上能不能接，超限的冻结并给出审批建议与可选方案",
+  "persona": {"dir": "./persona"}
+}

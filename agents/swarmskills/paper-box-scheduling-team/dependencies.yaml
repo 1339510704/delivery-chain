@@ -1,0 +1,14 @@
+# paper-box-scheduling-team 依赖清单
+# Step 0 预检时逐项核对；required: true 缺了大概率跑不通，required: false 缺了降级但可用。
+# 两个段都必须存在，即使为空也要写 []。
+
+skills:
+  - name: paper-box-scheduling
+    source: local
+    required: true
+    purpose: 有限产能排程与交期承诺算法：RCCP 粗排、瓶颈机台细排、三档日期与把握度公式
+
+tools:
+  - name: python
+    required: true
+    purpose: 运行排程技能的参考实现（scripts/run_demo.py），产出机台级排程与答复单

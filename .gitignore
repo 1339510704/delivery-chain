@@ -17,3 +17,16 @@ demo/competition_raw/
 integrations/sap_mock_store.json
 
 src/server.log
+
+# --- 2026-12-21 同步时补：凭证与运行产物不入库 ---
+config/sap.json
+config/oa.json
+config/model.json
+config/feishu.json
+# 只忽略运行库和报告；data/*.csv 是排程种子，必须进仓库
+data/*.db
+data/reports/
+logs/
+demo/demo_video.mp4
+demo/delivery-demo/node_modules/
+demo/delivery-demo/.hyperframes/

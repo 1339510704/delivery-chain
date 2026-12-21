@@ -1,12 +1,50 @@
-{
-  "name": "delivery-chain",
-  "package_type": "agent_group",
-  "description": "纸箱厂供应链交付智能体团队：从订单进入到交期答复，7 个专职专家协同，人在关键节点决策（HOTS），规则从偏差中自演进（RSI）",
-  "display_name": {"zh": "交付链专家团", "en": "Delivery Chain Team"},
-  "display_description": {"zh": "纸箱厂订单交付排程与交期答复", "en": "Paper box order delivery scheduling and promise"},
-  "instruction": "leader 接单后按五步链分派：读单→商务→物料→排产能→出答复。常规单各专家按序自动跑完；遇到超权限、缺料、插单、故障时 leader 汇总选项交人决策（HOTS），人选定后触发局部重排。每次答复与实际偏差由 leader 记录，形成 RSI 优化候选待人工审阅。对外只以交期答复单为准，可签字、可追溯、可重排。",
-  "agents": ["leader", "intake", "business", "pricing", "material", "scheduler", "reply", "exception"],
-  "skills": ["paper-box-scheduling"],
-  "tags": [{"zh": "制造", "en": "Manufacturing"}, {"zh": "供应链", "en": "Supply Chain"}, {"zh": "排程", "en": "Scheduling"}],
-  "quick_inputs": [{"zh": "订单 20261100187 华东食品 5 万只 要求 11/18 交，能不能接、哪天交", "en": "Order 20261100187, 50k boxes, due 11/18, can we accept and when to deliver"}]
-}
+[
+ {
+  "id": "leader",
+  "name": "总管",
+  "role": "编排 7 个专家完成交期承诺，复核每份结论的证据，把无法裁决的分歧原样交给用户",
+  "is_leader": "yes"
+ },
+ {
+  "id": "intake",
+  "name": "接单专家",
+  "role": "把原始询单变成可进入后续流程的结构化订单，标注急单、大单、新客户",
+  "is_leader": "no"
+ },
+ {
+  "id": "business",
+  "name": "商务审批专家",
+  "role": "判断订单在商务上能不能接，超限的冻结并给出审批建议与可选方案",
+  "is_leader": "no"
+ },
+ {
+  "id": "pricing",
+  "name": "报价专家",
+  "role": "核算一张单的成本和毛利，给出可接价格或不可接的原因与建议",
+  "is_leader": "no"
+ },
+ {
+  "id": "material",
+  "name": "物料专家",
+  "role": "算清原纸净需求与库存、在途、替代料，给出齐套结论或替代到货日",
+  "is_leader": "no"
+ },
+ {
+  "id": "scheduler",
+  "name": "排产专家",
+  "role": "用 paper-box-scheduling 做粗排找窗口、瓶颈机台细排与局部重排，输出机台时间段",
+  "is_leader": "no"
+ },
+ {
+  "id": "reply",
+  "name": "答复专家",
+  "role": "把排程结果写成交期答复单，附三档日期、把握度、前提条件和重排触发条件",
+  "is_leader": "no"
+ },
+ {
+  "id": "exception",
+  "name": "异常专家",
+  "role": "监听插单、撤单、缺料、停机事件，算受影响订单与推迟天数，给出三个可选动作",
+  "is_leader": "no"
+ }
+]

@@ -1,0 +1,15 @@
+{
+ "erp.order.read":{"description":"读取订单与客户要求交期","providers":["ERP","CSV_SNAPSHOT"]},
+ "erp.inventory.read":{"description":"读取库存账与可用量","providers":["ERP","CSV_SNAPSHOT"]},
+ "mrp.net_requirement.calculate":{"description":"计算净需求与物料需求日期","providers":["MPS_MRP"]},
+ "aps.capacity.check":{"description":"关键资源总体能力校验RCCP","providers":["APS"]},
+ "aps.finite_schedule":{"description":"有限产能详细排程","providers":["APS"]},
+ "mes.progress.read":{"description":"读取工单进度与报工","providers":["MES"]},
+ "mes.machine_status.read":{"description":"读取设备状态","providers":["MES"]},
+ "wms.available_to_ship.read":{"description":"读取可发运库存","providers":["WMS"]},
+ "tms.estimated_arrival.read":{"description":"读取预计到达时间","providers":["TMS"]},
+ "oa.workflow.start":{"description":"发起正式审批（需目标系统授权）","providers":["OA"]},
+ "oa.workflow.status.read":{"description":"读取审批状态","providers":["OA"]},
+ "bi.kpi.query":{"description":"查询交付KPI","providers":["BI_FineReport"]},
+ "report.finereport.run":{"description":"触发帆软报表任务","providers":["BI_FineReport"]}
+}

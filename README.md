@@ -1,147 +1,105 @@
-# 交付链（Delivery Chain）
+# 交付链 DeliveryChain — DEMO 阶段完整交付包
 
-**纸箱厂交期答复智能体团队** —— 把"能不能接、哪天交"从 1–3 天压缩到 10 分钟。
+**产品定位：跨系统的交付决策与协同平台。**
 
-openJiuwen 智能体创新大赛复赛作品。销售问交期时，7+1 个 Agent 协同跑完校验、商务、价格、物料、排程、答复，生成带前提条件和把握度的交期答复单；遇到插单等异常，通过 HOTS（人在回路）让计划专员做有代价的决策；每次偏差进入 RSI 闭环沉淀为规则。
+> ERP 管已经拍板的事，交付链管还没拍板的事。
 
-## 快速开始
+交付链不替代 ERP、MPS/MRP、RCCP/APS、MES、WMS、TMS、OA 或 BI。它统一交付业务模型、交期承诺决策、跨系统协同、异常方案比较、版本管理、风险追踪与审计。
 
-**Windows**：双击 `启动Demo.bat`（自动找 Python、装依赖、启动并打开浏览器）。
-**Linux / macOS**：`bash start.sh`。**Docker**：`docker build -t delivery-chain . && docker run -p 5000:5000 delivery-chain`。
+## 1. 本版本目标
 
-手动启动：
+这是面向 DEMO 展示、评审和后续联调的可运行候选版本。重点展示产品主线，而不是把初赛原型简单扩充：
+
+1. **询单前决策**：评估能否接单、何时交、风险和代价，输出建议、依据、前提和备选方案。
+2. **订单确认后跟踪**：围绕采购、物料、生产、仓储、运输、客户到货形成事件时间线。
+3. **异常协同**：围绕催交、替代料、调拨、外协、转机台、加班、拆批、改期等形成候选方案；硬约束优先，关键动作需审批。
+4. **跨系统连接**：以统一能力目录屏蔽厂商接口差异，支持多连接器、数据新鲜度、来源标记和降级策略。
+5. **Agent 与工具**：提供 7+1 Agent 职责契约和 MCP stdio 工具服务，供 JiuwenSwarm 等运行时调用。
+6. **飞书入口**：支持群机器人 Webhook 通知测试；交互式飞书 Agent 通过 JiuwenSwarm 官方渠道接入。
+7. **治理与追溯**：区分真实、模拟、文件和降级数据；记录订单事件、调用审计和计划版本语义。
+
+## 2. 当前可运行功能
+
+- 本地 Web 工作台：交付总览、询单决策、交期决策引擎、订单跟踪、Agent 协作、系统连接、模型与飞书配置、调用审计。
+- Python 标准库 HTTP 后端与 SQLite 本地数据库，启动时初始化演示订单。
+- REST API：健康检查、订单列表/创建/详情、订单事件、交期规则评估、连接器状态、能力目录、Agent清单、审计。
+- 透明规则演示评估（`/api/decision`）：给出建议完工日期、把握度、风险、解释、假设和备选方案。**只作交互与结构演示，不代表生产级 APS。**
+- **真排程引擎**（`engine/`，2026-12-20 并入）：工序级有限产能 + 模拟退火，经 `POST /api/sap/schedule` 对生产订单输出三档交期与把握度。
+- **SAP 300 测试机只读真数据**（2026-12-20 实测）：生产订单、计划订单、净需求来自真实 SAP 表（AFKO/AFPO、PLAF、MDRS），界面可点；销售订单只做 ATP 承诺，不排产。数据为 2018 历史订单、演示周基准，结果是算法相对结果。
+- **RSI 经验闭环**（`rsi.py`）：偏差信号 → 规则候选 → 人工审批 → 生效规则 → 回写把握度（实测 0.75 → 0.67）。
+- **openJiuwen 真实 SDK 桥接**（`app/ojw_bridge.py`）：4/6 real_sdk（agent-core、agent-memory、JiuwenSwarm、agent-protocol），界面「Agent 协作」页可逐项核验。
+- 生态资产：排程 Skill `agents/skills/paper-box-scheduling/`（selftest 通过）。
+- MCP stdio Server：健康检查、询单评估、能力目录查询。
+- OpenAI 兼容模型 API 配置入口；飞书自定义机器人 Webhook 测试入口。
+- Mock 连接器与 REST/OData、SAP RFC、只读 SQL、CSV 接入适配器/配置模板。
+
+## 3. 启动
+
+### Windows
+双击 `run_windows.bat`，浏览器访问 `http://127.0.0.1:8765`。
+
+### macOS / Linux
 ```bash
-# 1. 安装依赖（仅 Flask，排程算法零第三方依赖）
-pip install -r requirements.txt
-
-# 2. 启动 Web Demo
-python src/app.py
-
-# 3. 浏览器打开
-http://localhost:5000
-
-# 4.（可选）外部系统对接：MCP Server
-python src/mcp_server.py       # http://localhost:5001/mcp
+chmod +x run_mac_linux.sh
+./run_mac_linux.sh
 ```
+访问 `http://127.0.0.1:8765`。
 
-命令行版本（不启动 Web 服务）：
+基础工作台使用 Python 3.11+ 标准库，不要求先安装第三方 Python 包。关闭启动终端即可停止服务。运行前可执行 `python scripts/doctor.py` 检查环境。
 
-```bash
-cd agents/skills/paper-box-scheduling/scripts
-python run_demo.py --order 20261100187
-python run_demo.py --selftest
-```
+## 4. JiuwenSwarm / openJiuwen
 
-要求 Python 3.10+，无需 GPU，无需外部数据库。
+本包提供可独立运行的 MCP stdio Server 和工具契约。按 `integrations/JIUWEN.md` 安装 JiuwenSwarm、配置模型，并将 MCP Server 注册为工具。安装脚本需要网络和兼容环境；**本包没有捆绑 openJiuwen SDK 源码，也没有宣称已在用户目标电脑完成 JiuwenSwarm 端到端联调**。Agent 角色清单是职责契约，不等于完整 Swarm 运行时。
 
-## Demo 看什么
+已接入 4 项真实 SDK（agent-core、agent-memory、JiuwenSwarm、agent-protocol）与 2 项本机降级，实测状态见 `docs/OPENJIWEN_STATUS.md`。
 
-Web 端是一个 8 视图的生产运营工作台（左侧导航），不是单页演示：
+## 5. 飞书
 
-| 视图 | 内容 |
-|---|---|
-| 工作台总览 | 准时率、累计延误、瓶颈机台负荷、算法优化效果对比（人工 EDD vs 模拟退火）、待办、交期风险清单 |
-| 订单中心 | 订单池（本系统 / SAP 来源）、状态、优先级；从 SAP 拉单、一键生成答复单 |
-| 交期答复单 | 7+1 Agent 协同消息流；**本次任务规划（动态 DAG、跳过理由、上下文引用）**；三档交期、把握度构成、前提与触发条件、机台排程 |
-| 排程与产能 | 工序级机台甘特（分钟精度、灰色段为换型）、目标函数与约束、人工 vs 算法序列对比、算法自解释 |
-| 人在回路 HOTS | 插单 / 缺料 / 故障三节点，选项与代价；决策后出 V1→V2 对比、真实 MCP 调用结果、审计记录 |
-| 自演进 RSI | 偏差信号 → 优化候选 → 人工审阅 → 规则生效；规则真实扣减把握度 8%，含 agent-memory 混合检索命中 |
-| 生态组件 | 6 个 openJiuwen 组件的接入模式、配置、调用次数；「发起真实调用」现场验真；组件调用流水 |
-| 集成与审计 | SAP 适配器配置（mock/odata/csv）、字段映射、拉单与回写、MCP 端点、全链路审计流水 |
+- 当前可直接配置并测试飞书群自定义机器人 Webhook 通知。
+- 完整交互式机器人入口需要在飞书开放平台创建应用、配置机器人权限、事件订阅、回调地址、Verification Token/Encrypt Key，并通过 JiuwenSwarm 飞书渠道连接本包 MCP 工具。
+- 没有真实凭证和可访问回调环境时，不会显示“已连通”。
 
-排程不是查表：`src/engine/optimizer.py` 是工序级有限产能 + 模拟退火（6000 次迭代、seed 固定可复现），
-同时输出人工基线对比与优化解释。演示数据下：总延误 11 天 → 6 天、换型 565 → 415 分钟、准时率 57% → 71%，
-且已确认订单 0 延误（权重刻意做成 5 倍急单，算法不会拿老客户换指标）。
+## 6. 企业系统连接
 
-外部对接：`src/mcp_server.py` 提供标准 MCP 端点，ERP/CRM/外部 Agent 可直接调 3 个业务工具；
-`integrations/sap_adapter.py` 走 SAP S/4HANA OData（`A_SalesOrder` 拉单、计划行回写），
-本地用 `integrations/sap_mock.py` 模拟，可切真实网关。
+能力目录覆盖 ERP、MPS/MRP、RCCP/APS、MES、WMS、TMS、OA、BI/帆软等。连接器支持 REST/WebService、OData、SAP RFC（可选 PyRFC）、只读 SQL、CSV/Excel 扩展方式。真实接入需要企业接口文档、网络、账号和授权。写入必须走目标系统正式 API/BAPI/OData/审批流程；不直接修改业务数据库表。
 
-## 界面
+## 7. 关键业务规则
 
-工作台总览（准时率、累计延误、瓶颈负荷、人工 vs 算法对比、交期风险清单）：
+- 客户要求交期、原始承诺交期、当前承诺交期、MPS计划日期、MRP物料需求日期、APS计划完工日期、MES预计完工日期、实际完工/入库/发货/客户到货日期分开管理。
+- 供应商日期区分模型推算、供应商正式确认、采购人员人工确认。
+- MES预计变化触发风险预警，不自动覆盖客户承诺。
+- 计划版本区分原始、模拟、待审批、已批准、已下发、实际。
+- Agent 可以提出建议，不得自行突破硬约束或绕过目标系统权限。
 
-![工作台总览](demo/shots/dash.png)
-
-交期答复单（三档交期 + 把握度构成 + 前提与触发条件 + Agent 协同流）：
-
-![交期答复单](demo/shots/promise.png)
-
-排程与产能（工序级分钟精度甘特、灰色为换型、目标函数与约束）：
-
-![排程与产能](demo/shots/schedule.png)
-
-生态组件（6 个 openJiuwen 组件的模式、配置与真实调用流水）：
-
-![生态组件](demo/shots/eco_probe.png)
-
-## 架构
-
-```
-订单 → 接单 → 商务 → 价格 → 物料 → 排程(RCCP粗排+细排) → 答复单
-                                      ↓ 异常
-                                  HOTS 人工决策 → 局部重排 → V2
-                                      ↓ 偏差
-                                  RSI 信号 → 候选 → 规则生效
-```
-
-三层解耦，LLM 只做识别/转换，排程算法 100% 确定性执行：
-
-- **识别层**：LLM 把询价转成结构化 JSON
-- **算法层**：RCCP 粗排 + 瓶颈细排，纯 Python 标准库，单订单 < 50ms
-- **协同层**：多 Agent 编排、HOTS 升级、RSI 信号沉淀
-
-## openJiuwen 生态使用
-
-| 组件 | 仓库 | 本项目用法 | 当前模式 |
-|---|---|---|---|
-| agent-core | agent-core | `ToolCard + LocalFunction` 定义并 `invoke()` 调用 3 个业务工具 | **real_sdk** |
-| agent-memory | agent-memory | `jiuwen_memory` 的 `add/search`，关键词+向量混合检索偏差信号 | **real_sdk** |
-| JiuwenSwarm | jiuwenswarm | 7+1 Agent 团队契约、SKILL.md 规范加载 | **real_sdk** |
-| agent-protocol | agent-protocol | MCP 工具调用协议，`mcp_server.py` 对外暴露标准端点 | **real_sdk** |
-| agent-gateway | agent-gateway | Web Channel 的 E2A 消息封装（完整服务需 AgentServer） | local_fallback（契约层） |
-| SkillHub | skillhub | SKILL.md frontmatter 规范校验（完整 Hub 需 MySQL+MinIO） | local_fallback（规范层） |
-
-`/api/status` 如实报告每个组件的真实模式（`real_sdk` / `local_fallback`），不虚报。
-组件缺失时自动降级到本地实现，Demo 单机可跑，接口不变。详见 `docs/外部系统对接指南.md`。
-
-## 任务规划与上下文
-
-`src/planner.py` 让 Leader 按订单特征动态规划执行链：新客户/大单加商务审批、多色或大单加价格测算、
-物料风险展开 MRP、急单启用 HOTS 通道，并携带作用域、生效规则与历史答复引用。
-不同订单生成不同 DAG，答复单页「本次任务规划」逐项展示执行步骤与跳过理由。
-
-## 测试
+## 8. 测试
 
 ```bash
-# 120 项端到端测试（需服务在 5000 端口运行），纯 HTTP，不需要浏览器：
-# 组件状态 / 多订单答复 / 3 个 HOTS 决策分支 / V2 答复单 / RSI 全流程 /
-# MCP 真实调用 / 排程算法（退火、基线对比、换型建模、可复现、不牺牲已确认单）/
-# SAP 拉单与回写 / 审计完整性 / 异常场景
-python tests/test_suite.py
+python -m unittest discover -s tests -v
+python -m compileall -q app connectors integrations
+python scripts/doctor.py
 ```
 
-独立验证脚本在 `tests/` 目录。
+测试结果和未执行项见 `docs/TEST_REPORT.md`、`docs/KNOWN_GAPS.md`。
 
-## 目录结构
+## 9. 目录结构
 
-```
-.
-├── src/                Flask 主服务 + 静态前端（index.html / styles.css / app.js）
-│   ├── engine/         排程引擎：RCCP 粗排、细排、模拟退火优化、答复单
-│   ├── mcp_server.py   MCP 端点（:5001/mcp），供 ERP / CRM / 外部 Agent 调用
-│   └── ojw_bridge.py   openJiuwen 组件接入层（真实优先、缺失降级、状态如实上报）
-├── integrations/       SAP OData 适配器 + 本地 S/4HANA Mock
-├── agents/             8 个 Agent 定义 + paper-box-scheduling 技能包
-├── tests/              120 项端到端测试（纯 HTTP）
-├── docs/               技术方案、外部系统对接指南
-└── demo/               演示手册、Demo 脚本、权重标定实验、界面截图
-```
+- `app/` 后端服务
+- `web/` 前端工作台
+- `integrations/` MCP 与 JiuwenSwarm 接入说明
+- `connectors/` 连接器接口与适配器
+- `agents/` 7+1 Agent 职责清单
+- `config/` 能力目录、连接配置、模型/飞书示例
+- `data/` 演示数据与本地运行数据库
+- `docs/` 架构、技术方案、部署、功能矩阵、验收和空档
+- `ecosystem/` openJiuwen 生态使用说明
+- `presentation/` DEMO 答辩 PPT/PDF
+- `demo/` 演示脚本与录屏清单
+- `reference/initial_round/` 初赛材料与原型代码归档，仅供历史追溯，不作为当前产品功能依据
 
-## 数据说明
+## 10. 赛事提交材料
 
-全部为模拟数据，不含任何真实客户、订单、价格或个人信息。
+目录按你提供的 DEMO 作品提交样例组织：README、架构、技术方案、部署、生态报告、答辩 PPT、demo 录制说明。真实演示视频需要在目标电脑录制后放入 `demo/`。最终上传字段、命名、文件大小和截止时间以赛事提交页面实时要求为准。
 
-## 许可
+## 11. 完成度声明
 
-Apache-2.0，详见 LICENSE。第三方依赖声明见 THIRD_PARTY_NOTICES.md。
+本包是可运行 DEMO，不是已经完成企业生产部署的成品。当前真实完成项、外部依赖项和未完成项均列在 `docs/KNOWN_GAPS.md`。不要把 Mock 连接、配置模板、MCP 协议可用或 Agent 角色清单表述为企业系统真实连通或 JiuwenSwarm 全链路已验收。

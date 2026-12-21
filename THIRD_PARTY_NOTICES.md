@@ -5,11 +5,18 @@
 
 ## 1. 运行依赖
 
-| 依赖 | 版本 | 来源 | 许可证 | 在作品中的作用 | 占比 |
+**核心工作台运行时不依赖任何第三方 Web 框架**（2026-12-21 核对）：
+HTTP 服务用标准库 `http.server`，前端是原生 HTML/CSS/JS，数据落 SQLite，无 Node、无构建。
+因此本作品没有 Flask / Werkzeug / Jinja2 依赖，早期材料里的这三项已不再成立。
+
+以下是**可选增强**依赖，不装也能跑核心功能（见 `requirements.txt` 注释）：
+
+| 依赖 | 版本 | 来源 | 许可证 | 在作品中的作用 | 是否必需 |
 |---|---|---|---|---|---|
-| Flask | 3.1.3 | PyPI | BSD-3-Clause | Web Demo HTTP 服务 | Demo 层，非核心算法 |
-| Werkzeug | 3.1.6 | PyPI | BSD-3-Clause | Flask 依赖 | 间接依赖 |
-| Jinja2 | 3.x | PyPI | BSD-3-Clause | Flask 依赖 | 间接依赖 |
+| mcp | 1.26.x | PyPI | MIT | 用官方 MCP SDK 做客户端接入（项目自带零依赖 stdio 版） | 可选 |
+| requests | 2.34.x | PyPI | Apache-2.0 | REST / OData 连接器（标准库 urllib 也能跑） | 可选 |
+| pyodbc | 5.3.x | PyPI | MIT | 只读 SQL 连接器 | 可选 |
+| pyrfc | 3.x | SAP | Apache-2.0 | SAP RFC 通道，需 NetWeaver RFC SDK | 可选，默认不装 |
 
 ## 2. openJiuwen 生态组件
 
@@ -28,8 +35,9 @@
 
 ## 3. 标准库（无第三方许可）
 
-Python 3.10+ 自带 `csv`、`dataclasses`、`datetime`、`sqlite3`、`json`、`argparse`、
-`pathlib`、`http` 等，用于排程算法、数据存储与服务端实现。
+Python 3.11+ 自带 `csv`、`dataclasses`、`datetime`、`sqlite3`、`json`、`argparse`、
+`pathlib`、`http.server`、`hashlib`、`threading` 等，用于排程算法、长期任务与事件扫描、业务执行闭环、
+数据存储与服务端实现。
 
 ## 4. 前端
 

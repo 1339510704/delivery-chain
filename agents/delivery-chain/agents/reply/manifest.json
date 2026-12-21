@@ -1,0 +1,8 @@
+{
+  "package_type": "agent_template",
+  "name": "reply",
+  "display_name": {"zh": "答复专家", "en": "Promise Specialist"},
+  "display_description": {"zh": "三档交期、把握度、前提与重排触发条件", "en": "Three-date promise with confidence and triggers"},
+  "description": "把排程结果写成交期答复单，附三档日期、把握度、前提条件和重排触发条件",
+  "persona": {"dir": "./persona"}
+}

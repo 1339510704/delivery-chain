@@ -1,0 +1,3 @@
+order_id,customer,product,qty,requested_date,status
+ORD-CSV-001,示例客户甲,涂布白面牛卡200g,5000,2027-01-20,待排产
+ORD-CSV-002,示例客户乙,灰底白板350g,8000,2027-01-25,采购中

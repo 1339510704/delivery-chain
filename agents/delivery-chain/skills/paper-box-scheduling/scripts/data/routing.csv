@@ -1,0 +1,6 @@
+resource,name,rate,unit,setup_min,basis
+W1,瓦线,200,m/min,25,meters
+P1,水印印刷机,7000,sheets/h,40,sheets
+P2,胶印机,9000,sheets/h,45,sheets
+D1,模切机,9000,sheets/h,30,sheets
+G1,粘箱机,12000,boxes/h,20,boxes

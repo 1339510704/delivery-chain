@@ -1,0 +1,8 @@
+{
+  "package_type": "agent_template",
+  "name": "exception",
+  "display_name": {"zh": "异常专家", "en": "Exception Specialist"},
+  "display_description": {"zh": "插单、撤单、缺料、停机的影响与三选项", "en": "Impact and options for rush orders, shortages, downtime"},
+  "description": "监听插单、撤单、缺料、停机事件，算受影响订单与推迟天数，给出三个可选动作",
+  "persona": {"dir": "./persona"}
+}

@@ -1,0 +1,8 @@
+services:
+  deliverychain:
+    build: .
+    ports: ["8765:8765"]
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config
+    restart: unless-stopped

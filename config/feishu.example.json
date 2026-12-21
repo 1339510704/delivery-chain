@@ -1,0 +1,1 @@
+{"webhook_url":"https://open.feishu.cn/open-apis/bot/v2/hook/替换为你的机器人Token","note":"仅群自定义机器人Webhook通知示例；飞书应用机器人/事件订阅需在飞书开放平台单独创建应用并配置权限、Encrypt Key、Verification Token。"}

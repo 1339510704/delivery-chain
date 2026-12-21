@@ -1,0 +1,14 @@
+{
+  "ERP": {"mode":"mock","description":"订单、BOM、库存账、采购订单、生产订单；正式写入须走ERP业务API"},
+  "MPS_MRP": {"mode":"mock","description":"主生产计划、BOM展开、净需求和物料需求日期"},
+  "APS": {"mode":"mock","description":"RCCP能力校验与APS有限产能详细排程"},
+  "MES": {"mode":"mock","description":"工单执行、报工、设备状态、质量和在制品"},
+  "WMS": {"mode":"mock","description":"收货、上架、库存、拣货、包装和发运"},
+  "TMS": {"mode":"mock","description":"运单、运输轨迹、预计到达和签收"},
+  "OA": {"mode":"mock","description":"审批、流程、待办和组织人员"},
+  "BI_FineReport": {"mode":"mock","description":"BI指标、报表、帆软数据集和可视化"},
+  "REST_TEMPLATE": {"mode":"rest","enabled":false,"base_url":"https://replace-me.example/api","description":"通用REST/WebService/OData适配模板"},
+  "SAP_RFC_TEMPLATE": {"mode":"sap_rfc","enabled":false,"description":"可选PyRFC；需SAP NetWeaver RFC SDK、授权和企业测试账号"},
+  "SQL_READONLY_TEMPLATE": {"mode":"sql_readonly","enabled":false,"description":"只读SQL/ODBC/JDBC桥接；禁止直接修改业务表"},
+  "CSV_SNAPSHOT": {"mode":"csv","enabled":true,"file":"data/sample_orders.csv","description":"CSV/Excel导出快照演示连接器"}
+}

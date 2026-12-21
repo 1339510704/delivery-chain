@@ -1,44 +1,67 @@
-# 交付链专家团（Delivery Chain Team）
+# agents/ 目录说明
 
-纸箱厂供应链交付智能体团队。把"能不能接、哪天交"从 1–3 天压缩到 10 分钟。
+这里放三类生态资产，**目录边界别混**：
 
-## 成员分工
+```
+agents/
+├── manifest.json              # ① 本项目内部角色索引（8 个角色，给 app/server.py 的 /api/agents 用）
+├── skills/paper-box-scheduling/   # ② 单技能资产（app/ojw_bridge.py 的 skillhub 核验直接读这里）
+├── delivery-chain/            # ③ 官方 agent_group 专家团包（目录名 = manifest.name）
+│   ├── manifest.json
+│   ├── README.md
+│   ├── agents/{leader,intake,business,pricing,material,scheduler,reply,exception}/
+│   └── skills/paper-box-scheduling/   # 专家团共享技能副本
+└── swarmskills/
+    └── paper-box-scheduling-team/     # ④ 官方 SwarmSkill 五文件包
+```
 
-| 角色 | 职责 |
-|---|---|
-| leader（总管） | 编排 7 个专家，处理跨角色冲突，关键节点升级给人（HOTS），记录偏差驱动 RSI |
-| intake（接单） | 校验订单，识别急单/大单/新客户，缺字段退回 |
-| business（商务审批） | 查 MOQ/最低米数/拼单/信用，超限冻结并写审批建议 |
-| pricing（价格） | 核算原纸/工时/损耗/运费，检查毛利底线 |
-| material（物料） | 跑 MRP 算净需求，查库存/在途/替代料，ATP 检查 |
-| scheduler（排程） | RCCP 粗排找窗口 + 细排程排五类瓶颈机台（核心） |
-| reply（答复） | 生成交期答复单：最早/最可能/最晚 + 把握度 + 前提 |
-| exception（异常） | 监听插单/撤单/缺料/故障，算影响，给三个选项 |
+## 为什么有两个 manifest.json
 
-## 共享技能
+| 文件 | 谁读它 | 格式 |
+|---|---|---|
+| `agents/manifest.json` | 本项目 `app/server.py`（`/api/agents`）与 `tests/test_platform.py` | 8 元素 JSON 数组，元素为 `{name, role}` |
+| `agents/delivery-chain/manifest.json` | openJiuwen/JiuwenSwarm 官方加载器 | `package_type: agent_group` 对象 |
 
-- `paper-box-scheduling`：纸箱五类瓶颈机台排程规则（RCCP 粗排 + 细排 + 交期答复单算法）
+两者用途不同，不能互相替代。前者是项目内的角色说明表，后者才是官方包清单；
+把数组塞进 `delivery-chain/manifest.json` 会被加载器直接判为非法（必须是 JSON 对象）。
 
-## 适用场景
+## 专家团包校验
 
-询价、下单、插单、撤单、缺料、设备故障时，需要给出可承诺交期。
+```bash
+python "C:\Users\蜀黎\AppData\Local\Programs\Python\Python313\Lib\site-packages\jiuwenswarm\resources\agent\workspace\skills\agent-group-creator\scripts\register_group.py" --validate-only "<本目录>/delivery-chain"
+```
 
-## 输入
+必须看到 `RESULT: PASS (8 agents)`。脚本会检查：README.md 存在、无符号链接、无 `[TODO` 残留、
+每个 SKILL.md 的 frontmatter `name` 等于目录名、再用官方 `load_agent_group_package` 真加载一遍。
 
-订单信息：客户、产品、尺寸、楞型、数量、交期、印刷方式、原纸预计到货日。
+> 本机如果跑这个命令报 `No module named 'portalocker'` / `'pymilvus'` / `'opentelemetry.semconv'`，
+> 那是 site-packages 的 pip 安装残缺（缺若干第三方包），**不是包本身有问题**：
+> 脚本 `main()` 在导入注册模块时就会断。依赖装全的机器上直接跑即可，结果应当一致。
+> 残缺环境下的等效做法见 `ecosystem/ecosystem_report.md` §4：调脚本自带的 `validate_package_content()`
+> 再调同一个 `load_agent_group_package()`，一样能拿到 `RESULT: PASS (8 agents)`。
 
-## 输出
+## SwarmSkill 校验
 
-交期答复单（最早/最可能/最晚 + 把握度 + 前提条件 + 重排触发条件），版本留痕，可签字、可追溯、可重排。
+```bash
+python "C:\Users\蜀黎\AppData\Local\Programs\Python\Python313\Lib\site-packages\jiuwenswarm\resources\agent\workspace\skills\swarmskill-creator\scripts\validate_swarmskill.py" "<本目录>/swarmskills/paper-box-scheduling-team"
+```
 
-## 限制
+必须 0 error。
 
-- 不接真实 ERP，使用模拟数据演示
-- 不覆盖采购执行、车间报工、全厂 APS
-- 数据全部模拟，不含真实客户信息
+## 安装位置
 
-## 示例提问
+专家团装到 JiuwenSwarm 用户工作区：
 
-- "订单 20261100187 华东食品 5 万只 要求 11/18 交，能不能接、哪天交"
-- "插一张 1 万只急单，影响哪些已排订单，给我三个选项"
-- "查一下瓦线 W1 未来一周负荷"
+```
+<JiuwenSwarm 用户工作区>/.agent_teams/agent_groups/local/delivery-chain/
+```
+
+即把 `agents/delivery-chain/` 整个目录复制过去，**目录名保持 `delivery-chain`**。
+不要把 `agents/` 直接丢进 `agent_groups/`：官方扫描只认 `agent_groups/` 的直接子目录，
+`agents/` 这层没有 `package_type=agent_group` 的清单，会被静默跳过。
+
+## 重复资产说明
+
+`agents/skills/paper-box-scheduling/` 与 `agents/delivery-chain/skills/paper-box-scheduling/`
+是同一份技能的两处副本：前者被 `app/ojw_bridge.py` 的 skillhub 核验直接引用（路径写死在代码里），
+后者是官方专家团包内的共享技能（加载器只认包内 `skills/`）。改动技能时两处要同步。
