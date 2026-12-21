@@ -212,7 +212,7 @@ def main() -> int:
     else:
         ok(f'issue 份数一致（{len(issues)}）')
 
-    pr_dir = SUB / 'ecosystem/paste_ready'
+    pr_dir = SUB / 'ecosystem/issues'
     pastes = sorted(pr_dir.glob('[0-9]*.md')) if pr_dir.is_dir() else []
     print(f'       可粘贴文本 {len(pastes)} 份')
     if len(pastes) != len(issues):
