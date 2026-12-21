@@ -14,7 +14,7 @@
 - openJiuwen 真实 SDK 桥接（`app/ojw_bridge.py`）：4 项 real_sdk（agent-core、agent-memory、JiuwenSwarm、agent-protocol）+ 2 项本机降级（agent-gateway、SkillHub），界面可逐项核验（2026-12-18 实测）。
 - 生态资产：排程 Skill `agents/skills/paper-box-scheduling/`（selftest 通过）。
 - 连接器配置目录、Mock/CSV状态检查、REST/OData/SAP RFC/只读SQL适配器代码；SAP ADT 只读连接器 `connectors/sap_adt.py`。
-- MCP stdio JSON-RPC 服务，包含健康检查、询单评估、能力目录查询工具。
+- MCP stdio JSON-RPC 服务，包含问交期、直调工具、工具目录 3 个工具。
 - 模型 API 配置与调用入口；飞书群自定义机器人 Webhook 测试入口。
 - 7+1 Agent 角色职责清单、产品/技术/部署/生态文档和答辩材料。
 - `task_engine.py` 长期任务引擎：状态机 pending→running→waiting_human→done/failed，step_index 断点，trace 记录；进程中断后重启可恢复并从断点续跑（真停进程实测）。

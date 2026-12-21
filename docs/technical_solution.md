@@ -70,7 +70,7 @@ openJiuwen 集成现状（2026-12-18 本机实测，详见 `docs/OPENJIWEN_STATU
 - `app/ojw_bridge.py` 走真实 SDK：agent-core、agent-memory、JiuwenSwarm、agent-protocol 4 项为 real_sdk；agent-gateway、SkillHub 2 项在本机降级（重服务，未起 MySQL/MinIO/AgentServer）。
 - 界面「Agent 协作」页逐项显示真实/降级状态，可点「核验」发起真实调用；REST 可查 `GET /api/ojw/status`、`POST /api/ojw/probe`、`POST /api/ojw/memory`。
 - SDK 位于项目外 `<SDK 解压目录>\`，不计入作品代码量；本包不捆绑 openJiuwen 源码。
-- 可独立运行的 MCP stdio 服务在 `integrations/mcp_server.py`，暴露健康检查、询单评估、能力目录查询 3 个工具。
+- 可独立运行的 MCP stdio 服务在 `integrations/mcp_server.py`，暴露 3 个工具：问交期 `deliverychain_ask`、直调工具 `deliverychain_call_tool`、工具目录 `deliverychain_list_tools`。三个工具全部转发到正在运行的工作台，不重新实现业务逻辑。
 - 可复用的生态资产：排程 Skill `agents/skills/paper-box-scheduling/`（自带 `run_demo.py --selftest`，已通过）。
 
 未做到：大模型驱动的 7+1 多轮真实协作（需模型 Key）；JiuwenSwarm 与飞书渠道的端到端联调。

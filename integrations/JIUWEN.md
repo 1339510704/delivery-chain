@@ -4,7 +4,7 @@
 交付链保留自身业务模型、交期规则、订单事件和企业连接器；JiuwenSwarm 提供 Agent 运行、会话入口、工具调用和多 Agent 协作能力。通过 MCP 把交付链业务能力暴露给 JiuwenSwarm，避免把企业业务逻辑耦合进某个Agent框架。
 
 ## 当前包已交付
-- `mcp_server.py`：可通过 stdio 提供 `deliverychain.health`、`deliverychain.evaluate_inquiry`、`deliverychain.capabilities` 三个工具。
+- `mcp_server.py`：可通过 stdio 提供 `deliverychain_ask`（问交期）、`deliverychain_call_tool`（直调 12 个工具之一）、`deliverychain_list_tools`（取工具目录）三个工具。
 - `agents/manifest.json`：7+1 Agent 角色定义。
 - `config/capabilities.json`：企业能力契约。
 - 交付链本地Web工作台与REST API。
@@ -27,7 +27,7 @@ JiuwenSwarm 官方支持飞书渠道。推荐由 JiuwenSwarm 负责飞书消息�
 ## 真实集成验收
 1. JiuwenSwarm能连接模型并正常对话。
 2. MCP工具列表出现3个deliverychain工具。
-3. 通过Agent调用 `deliverychain.evaluate_inquiry` 得到交期建议。
+3. 通过Agent调用 `deliverychain_ask` 得到交期答复单。
 4. 通过飞书私聊/群聊发起任务，Agent调用MCP工具并回复。
 5. 保留工具调用日志、人工审批与数据来源说明。
 

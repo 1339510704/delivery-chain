@@ -29,7 +29,7 @@
 - **RSI 经验闭环**（`rsi.py`）：偏差信号 → 规则候选 → 人工审批 → 生效规则 → 回写把握度（实测 0.75 → 0.67）。
 - **openJiuwen 真实 SDK 桥接**（`app/ojw_bridge.py`）：4/6 real_sdk（agent-core、agent-memory、JiuwenSwarm、agent-protocol），界面「Agent 协作」页可逐项核验。
 - 生态资产：排程 Skill `agents/skills/paper-box-scheduling/`（selftest 通过）。
-- MCP stdio Server：健康检查、询单评估、能力目录查询。
+- MCP stdio Server：问交期、直调工具、工具目录。
 - OpenAI 兼容模型 API 配置入口；飞书自定义机器人 Webhook 测试入口。
 - Mock 连接器与 REST/OData、SAP RFC、只读 SQL、CSV 接入适配器/配置模板。
 

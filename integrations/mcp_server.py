@@ -1,39 +1,217 @@
-"""Minimal MCP stdio server (JSON-RPC) exposing safe DeliveryChain demo tools."""
-import json,sys,datetime
+"""DeliveryChain MCP server（stdio，JSON-RPC 2.0）。
 
-# MCP stdio 协议要求 stdout 是 UTF-8。中文 Windows 默认 GBK，必须强制切到 UTF-8，
-# 否则客户端按 UTF-8 解码会乱码甚至解析失败。
+把交付链的真能力暴露给 JiuwenSwarm 等 MCP 客户端。
+
+设计原则：这里不重新实现任何业务逻辑，全部转发到正在运行的交付链工作台
+（默认 http://127.0.0.1:8765）。这样 MCP 客户端拿到的结果和界面看到的
+是同一套——同一份排程引擎、同一批 SAP/OA 工具、同一个把握度算法。
+早先版本在这里用简化公式估算交期（days = 2 + qty//10000 ...），
+和真实答复单对不上，已废弃。
+
+工具只暴露 3 个，不是 12 个：
+  deliverychain_ask         一句话问交期，走真 Agent 编排（意图→工具计划→执行→汇总）
+  deliverychain_call_tool   直调 12 个真工具之一（名字和参数用 list_tools 查）
+  deliverychain_list_tools  取工具目录（按需取，不预占上下文）
+
+模型上下文里始终只有 3 个工具，工具再多也不涨。
+
+运行：
+  python integrations/mcp_server.py
+环境变量：
+  DELIVERY_BASE   工作台地址，默认 http://127.0.0.1:8765
+  DELIVERY_TOKEN  预留，工作台开了鉴权时用
+"""
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+# MCP stdio 协议要求 stdin/stdout 都是 UTF-8。中文 Windows 默认 GBK，
+# 三个流都必须强制切到 UTF-8：stdout 编码错会乱码，stdin 解码错会把中文
+# 拆成孤立代理项（\ud800 之类），转发时直接崩。
 try:
- sys.stdout.reconfigure(encoding='utf-8')
- sys.stderr.reconfigure(encoding='utf-8')
+    sys.stdin.reconfigure(encoding='utf-8', errors='replace')
+    sys.stdout.reconfigure(encoding='utf-8')
+    sys.stderr.reconfigure(encoding='utf-8')
 except Exception:
- pass
-TOOLS=[{"name":"deliverychain.health","description":"Check DeliveryChain service metadata","inputSchema":{"type":"object","properties":{}}},{"name":"deliverychain.evaluate_inquiry","description":"Evaluate a delivery inquiry using transparent demo rules","inputSchema":{"type":"object","properties":{"qty":{"type":"integer"},"requested_date":{"type":"string"},"material_status":{"type":"string","enum":["ready","unknown","shortage"]},"capacity_hours":{"type":"integer"}},"required":["qty","requested_date"]}},{"name":"deliverychain.capabilities","description":"List enterprise business capability contracts","inputSchema":{"type":"object","properties":{}}}]
-def evaluate(a):
- from datetime import date,timedelta
- qty=int(a.get('qty',10000)); material=a.get('material_status','unknown'); cap=int(a.get('capacity_hours',8)); risk=(0 if material=='ready' else 25)+(25 if cap<6 else 0)+(15 if qty>15000 else 0)
- try:d=date.fromisoformat(a['requested_date'])
- except:d=date.today()+timedelta(days=10)
- days=2+qty//10000+(0 if material=='ready' else 2)+(0 if cap>=6 else 2)
- return {'recommended_completion':(d-timedelta(days=days)).isoformat(),'confidence':round(max(.45,min(.97,.96-risk/100)),2),'risk_level':'高' if risk>=40 else '中' if risk>=20 else '低','risk_score':risk,'assumptions':['本工具使用演示规则，不是生产APS排程','真实物料和产能状态需连接企业系统确认']}
-def result(obj): print(json.dumps(obj,ensure_ascii=False),flush=True)
-for line in sys.stdin:
- try:
-  req=json.loads(line); m=req.get('method'); i=req.get('id'); params=req.get('params',{})
-  if m=='initialize': r={'protocolVersion':'2024-11-05','capabilities':{'tools':{}},'serverInfo':{'name':'deliverychain-mcp','version':'1.0.0'}}
-  elif m=='notifications/initialized': continue
-  elif m=='ping':r={}
-  elif m=='tools/list':r={'tools':TOOLS}
-  elif m=='tools/call':
-   name=params.get('name'); a=params.get('arguments',{})
-   if name=='deliverychain.health': out={'ok':True,'mode':'demo','time':datetime.datetime.now().isoformat()}
-   elif name=='deliverychain.evaluate_inquiry':out=evaluate(a)
-   elif name=='deliverychain.capabilities':
-     from pathlib import Path
-     out=json.loads((Path(__file__).resolve().parents[1]/'config'/'capabilities.json').read_text(encoding='utf-8'))
-   else: raise ValueError('unknown tool: '+str(name))
-   r={'content':[{'type':'text','text':json.dumps(out,ensure_ascii=False)}]}
-  else: raise ValueError('method not supported: '+str(m))
-  if i is not None: result({'jsonrpc':'2.0','id':i,'result':r})
- except Exception as e:
-  if 'req' in locals() and req.get('id') is not None: result({'jsonrpc':'2.0','id':req['id'],'error':{'code':-32603,'message':str(e)}})
+    pass
+
+BASE = os.environ.get('DELIVERY_BASE', 'http://127.0.0.1:8765').rstrip('/')
+TIMEOUT = float(os.environ.get('DELIVERY_TIMEOUT', '60'))
+
+TOOLS = [
+    {
+        'name': 'deliverychain_ask',
+        'description': (
+            '用一句中文问交期，返回可签字的交期答复单：最早/最可能/最晚三档日期、'
+            '把握度及其构成、前提条件、数据来源（真实系统还是演示数据），以及'
+            '本次实际调用了哪些工具、按什么顺序。示例：「新叶饮料 8 万只箱子下周三能交吗」'
+        ),
+        'inputSchema': {
+            'type': 'object',
+            'properties': {
+                'question': {'type': 'string', 'description': '业务员的原话，不用改写'},
+                'actor': {'type': 'string', 'description': '谁在问，写进审计留痕，默认 mcp'},
+            },
+            'required': ['question'],
+        },
+    },
+    {
+        'name': 'deliverychain_call_tool',
+        'description': (
+            '直调交付链的一个具体工具。工具名和参数先用 deliverychain_list_tools 查。'
+            '共 12 个：SAP 5 个（连通自检/生产订单/计划订单/净需求/真排程）、'
+            'OA 4 个（连通自检/账号转 userid/查流程/生成审批草稿）、'
+            '引擎 3 个（拆解把握度/演示订单/演示排程）。'
+        ),
+        'inputSchema': {
+            'type': 'object',
+            'properties': {
+                'name': {'type': 'string', 'description': '工具名，如 local_run_schedule'},
+                'args': {'type': 'object', 'description': '工具参数，按 list_tools 返回的 schema 传'},
+                'actor': {'type': 'string', 'description': '谁在调，写进审计，默认 mcp'},
+            },
+            'required': ['name'],
+        },
+    },
+    {
+        'name': 'deliverychain_list_tools',
+        'description': '列出交付链当前可用的全部工具及其参数说明，以及每个工具的运行模式（真实系统/演示数据/降级）。',
+        'inputSchema': {'type': 'object', 'properties': {}},
+    },
+]
+
+
+def _clean(v):
+    """去掉孤立代理项（U+D800 到 U+DFFF 区间的单个码位）。某些客户端会把编码
+    错误的字符串原样送进来，这类字符无法用 UTF-8 编码，会在转发前直接崩掉整个请求。"""
+    if isinstance(v, str):
+        return v.encode('utf-8', 'replace').decode('utf-8', 'replace')
+    if isinstance(v, list):
+        return [_clean(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _clean(x) for k, x in v.items()}
+    return v
+
+
+def _http(method, path, payload=None):
+    url = BASE + path
+    data = None
+    headers = {'Accept': 'application/json'}
+    if payload is not None:
+        # ensure_ascii=True：中文走 \\uXXXX 转义，避免传输层编码问题
+        data = json.dumps(_clean(payload), ensure_ascii=True).encode('utf-8')
+        headers['Content-Type'] = 'application/json'
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        raw = r.read().decode('utf-8', 'replace')
+    try:
+        return json.loads(raw)
+    except Exception:
+        return {'ok': False, 'raw': raw[:2000]}
+
+
+def _offline_hint():
+    return (
+        '交付链工作台没在运行（%s 连不上）。先启动它再调这个工具：\n'
+        '  Windows：双击 run_windows.bat\n'
+        '  macOS/Linux：./run_mac_linux.sh\n'
+        '  或手动：python app/server.py\n'
+        '服务起来后默认地址 http://127.0.0.1:8765' % BASE
+    )
+
+
+def _wrap(fn):
+    """把业务调用包成 MCP content，并统一处理连不上服务的情况。"""
+    try:
+        return fn()
+    except urllib.error.URLError as e:
+        return {'ok': False, 'error': 'service_unreachable', 'message': _offline_hint(), 'detail': str(e)}
+    except Exception as e:
+        return {'ok': False, 'error': type(e).__name__, 'message': str(e)}
+
+
+def call_ask(a):
+    q = (a.get('question') or '').strip()
+    if not q:
+        raise ValueError('question 不能为空')
+    r = _http('POST', '/api/agent/run', {'question': q, 'actor': a.get('actor') or 'mcp'})
+    # 附一个可直接点开的界面地址，方便人看甘特图和答复单
+    r['ui_url'] = BASE + '/#promise'
+    r['source'] = '交付链工作台 ' + BASE
+    return r
+
+
+def call_tool(a):
+    name = a.get('name') or ''
+    if not name:
+        raise ValueError('name 不能为空')
+    return _http('POST', '/api/agent/tool',
+                 {'name': name, 'args': a.get('args') or {}, 'actor': a.get('actor') or 'mcp'})
+
+
+def list_tools():
+    r = _http('GET', '/api/agent/tools')
+    r['ui_url'] = BASE + '/#agent'
+    return r
+
+
+HANDLERS = {
+    'deliverychain_ask': lambda a: _wrap(lambda: call_ask(a)),
+    'deliverychain_call_tool': lambda a: _wrap(lambda: call_tool(a)),
+    'deliverychain_list_tools': lambda a: _wrap(list_tools),
+}
+
+
+def result(obj):
+    print(json.dumps(obj, ensure_ascii=False), flush=True)
+
+
+def main():
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        req = {}
+        try:
+            req = json.loads(line)
+            method = req.get('method')
+            rid = req.get('id')
+            params = req.get('params') or {}
+
+            if method == 'initialize':
+                r = {
+                    'protocolVersion': '2024-11-05',
+                    'capabilities': {'tools': {}},
+                    'serverInfo': {'name': 'deliverychain-mcp', 'version': '2.0.0'},
+                }
+            elif method in ('notifications/initialized', 'notifications/cancelled'):
+                continue
+            elif method == 'ping':
+                r = {}
+            elif method == 'tools/list':
+                r = {'tools': TOOLS}
+            elif method == 'tools/call':
+                name = params.get('name')
+                args = params.get('arguments') or {}
+                h = HANDLERS.get(name)
+                if h is None:
+                    raise ValueError('unknown tool: %s' % name)
+                out = h(args)
+                r = {'content': [{'type': 'text', 'text': json.dumps(out, ensure_ascii=False)}],
+                     'isError': not bool(out.get('ok', True))}
+            else:
+                raise ValueError('method not supported: %s' % method)
+
+            if rid is not None:
+                result({'jsonrpc': '2.0', 'id': rid, 'result': r})
+        except Exception as e:
+            if req.get('id') is not None:
+                result({'jsonrpc': '2.0', 'id': req['id'],
+                        'error': {'code': -32603, 'message': str(e)}})
+
+
+if __name__ == '__main__':
+    main()
