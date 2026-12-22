@@ -162,7 +162,8 @@ def _image_block(path, payload=None):
             return None
         return {'type': 'image',
                 'data': base64.b64encode(raw).decode('ascii'),
-                'mimeType': mime.split(';')[0].strip()}
+                'mimeType': mime.split(';')[0].strip(),
+                '_url': BASE + path}
     except Exception:
         return None
 
@@ -275,8 +276,19 @@ def main():
                 # 业务结论不理想（SAP 没配、Agent 降级到演示数据）不是调用失败——
                 # 那是有效答复，标成错误会让客户端把结论和配图一起当成失败吞掉。
                 # 业务层面的成败仍然写在文本里的 ok / error 字段，模型看得到。
-                r = {'content': [{'type': 'text', 'text': json.dumps(out, ensure_ascii=False)}] + images,
-                     'isError': bool(out.get('error'))}
+                #
+                # 图块之外再给一段纯文字链接：有些客户端（例如 WorkSwarm 用的
+                # openjiuwen，include_image_content 默认 False）会把 image 块换成
+                # 一句「[image content: image/png, N base64 chars]」占位符，图等于
+                # 没送到。给个地址，至少能点开看。
+                links = [u for u in (b.pop('_url', '') for b in images) if u]
+                content = [{'type': 'text', 'text': json.dumps(out, ensure_ascii=False)}] + images
+                if links:
+                    content.append({
+                        'type': 'text',
+                        'text': '图表（客户端不显示内联图片时，直接打开这些地址）：\n' + '\n'.join(links),
+                    })
+                r = {'content': content, 'isError': bool(out.get('error'))}
             else:
                 raise ValueError('method not supported: %s' % method)
 

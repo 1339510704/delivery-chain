@@ -43,3 +43,30 @@ POST /api/ojw/memory      # {"text":"...","query":"..."} 写记忆并检索
 - 没有部署 AgentOS 分布式运行时——按方案里「先用 Agent Core + JiuwenSwarm，Agent Runtime 留给未来」的边界，这是既定取舍，不是遗漏。
 - 没有飞书交互式机器人闭环（需应用凭证和回调地址）。
 - 没有真正的 7+1 Agent 大模型多轮协作演示——包里是职责契约+团队 manifest 校验，需要模型 Key 才能跑真实对话。
+
+## 补一条：MCP 接入是真的验过了（2026-12-22）
+
+上面第 12 项 agent-protocol 的「MCP JSON-RPC tools/call 真实调用」，之前是在我们自己这边
+用 MCP 客户端验的。2026-12-22 又补了一次**反向**验证：把交付链的 MCP 服务挂进本机的
+WorkSwarm 桌面版（`D:\WorkSwarm\`，自带后端 jiuwenswarm 0.2.11b1 / openjiuwen 0.1.22），
+用它自己的代码路径加载并调用。
+
+结果 7/7：读到配置 → 生成 `McpServerConfig` → `connect()` 成功 →
+`list_tools()` 拿到 3 个工具 → 调 `deliverychain_list_tools` 拿到 12 个真实工具 →
+调 `deliverychain_ask` 拿到完整答复单。它自己的运行日志
+`~/.jiuwenswarm/logs/logs/run/jiuwen.log` 里同样留痕
+（`Stdio client connected successfully` / `Retrieved 3 tools from Stdio server` /
+`Tool 'deliverychain_ask' call completed via Stdio`）。
+
+复验：`"D:\WorkSwarm\resources\backend\workswarm.exe" scripts\check_jiuwenswarm_mcp.py`
+（工作台要先跑）。细节和配置写法见 `integrations/JIUWEN.md`。
+
+两个边界写清楚：
+
+- **JiuwenSwarm 默认不收图**。openjiuwen 的 `include_image_content` 默认 `False`，
+  jiuwenswarm 也没把它暴露成配置项，所以 `image` 内容块会被替换成
+  `[image content: image/png, N base64 chars]` 占位符。已让 MCP 服务在图片之外
+  另附纯文字图表链接兜底。
+- **Agent 自己选工具这一步没验**。那需要它的网关服务（`ws://127.0.0.1:19001/tui`）
+  在跑 + 配好模型，本次没起。已验证的是「工具能被正确加载和调用」，
+  不是「模型一定会挑它」。
