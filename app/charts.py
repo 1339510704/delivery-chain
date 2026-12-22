@@ -428,6 +428,121 @@ def flow_spec(steps, question="", intent_label="", total_ms=0, title="Agent 全�
 
 
 # ---------------------------------------------------------------- 对外入口
+def insert_spec(result, title="插单三方案：挤谁、花多少、怎么选"):
+    """插单代价对比：两个目标分开画，再把「挤到了谁」逐单列出来。
+
+    result 是 engine/scenarios.py evaluate() 的返回值：
+      insert / scenarios[{code,name,slip_days,cost,dominated,reason,details.affected}]
+      / pareto_front / recommended / cost_model
+
+    为什么分三段：推迟天数和钱单位不同，塞进同一根横轴会误导；
+    而这张图真正要回答的是「挤到了谁」，所以受影响订单必须逐单列出来，
+    只给一个总数等于没说。
+    """
+    ins = result.get('insert') or {}
+    rows = list(result.get('scenarios') or [])
+    front = set(result.get('pareto_front') or [])
+    rec = (result.get('recommended') or {}).get('code')
+    GREY = "#7A828F"
+
+    W = 1000
+    left, name_w = 40, 290
+    bar_x = left + name_w
+    bar_w = 430
+    row_h = 48
+
+    ops = [text(left, 38, title, size=20, bold=True)]
+    ops.append(text(left, 66, "插单 %s 只 · 要求交期 %s · 代价是三次真排程算出来的，不是估的"
+                    % (ins.get('qty'), ins.get('due')), size=13, fill=DIM))
+
+    def section(y, label):
+        ops.append(text(left, y, label, size=14, bold=True))
+        return y + 12
+
+    # ---- 段 1：推迟天数 ----
+    y = section(100, "受影响订单总推迟天数（加权：已确认单 ×2）")
+    max_v = max([float(s.get('slip_days') or 0) for s in rows] + [1.0])
+    for s in rows:
+        y += row_h
+        cy = y + 14
+        code = s.get('code')
+        on = code in front
+        col = TEAL if on else GREY
+        ops.append(text(left, cy - 4, "%s %s" % (code, s.get('name') or ''), size=13, bold=on))
+        tag = "前沿" if on else "被支配"
+        if code == rec:
+            tag += " · 推荐"
+        ops.append(text(left, cy + 14, tag, size=11, fill=col))
+        ops.append(rect(bar_x, cy - 9, bar_w, 18, fill=SURFACE2, r=4))
+        v = float(s.get('slip_days') or 0)
+        ops.append(rect(bar_x, cy - 9, max(3.0, bar_w * v / max_v) if v else 3.0, 18, fill=col, r=4))
+        ops.append(text(bar_x + bar_w + 14, cy, "%.1f 天" % v, size=13, bold=True, fill=col))
+
+    # ---- 段 2：额外成本 ----
+    y = section(y + 34, "额外成本（元）：加班费 + 违约赔付 + 插单晚交的关系成本 + 拒单丢的毛利")
+    max_c = max([float(s.get('cost') or 0) for s in rows] + [1.0])
+    for s in rows:
+        y += row_h
+        cy = y + 14
+        code = s.get('code')
+        on = code in front
+        col = TEAL if on else GREY
+        ops.append(text(left, cy, "%s %s" % (code, s.get('name') or ''), size=13, bold=on))
+        ops.append(rect(bar_x, cy - 9, bar_w, 18, fill=SURFACE2, r=4))
+        c = float(s.get('cost') or 0)
+        ops.append(rect(bar_x, cy - 9, max(3.0, bar_w * c / max_c) if c else 3.0, 18, fill=col, r=4))
+        ops.append(text(bar_x + bar_w + 14, cy, "%s 元" % format(int(round(c)), ","),
+                        size=13, bold=True, fill=col))
+
+    # ---- 段 3：受影响订单明细 ----
+    y = section(y + 34, "挤到了谁：受影响的在制订单逐单列出（按推迟天数从长到短）")
+    any_aff = False
+    for s in rows:
+        aff = sorted(((s.get('details') or {}).get('affected') or []),
+                     key=lambda a: -int(a.get('slip_days') or 0))
+        if not aff:
+            continue
+        any_aff = True
+        code = s.get('code')
+        col = TEAL if code in front else GREY
+        y += 28
+        ops.append(text(left, y, "方案 %s：%d 单让位" % (code, len(aff)), size=13, bold=True, fill=col))
+        for a in aff[:8]:
+            y += 30
+            cy = y + 8
+            ops.append(text(left + 16, cy, a.get('order_id') or '', size=12))
+            ops.append(text(left + 132, cy, "%s → %s" % (a.get('old'), a.get('new')), size=12, fill=DIM))
+            ops.append(text(left + 262, cy, "已确认" if a.get('confirmed') else "询单",
+                            size=11, fill=RED if a.get('confirmed') else DIM))
+            ops.append(rect(left + 330, cy - 7, 20, 14, fill=col, r=2))
+            ops.append(text(left + 360, cy, "推迟 %d 天" % int(a.get('slip_days') or 0),
+                            size=12, bold=True, fill=col))
+        if len(aff) > 8:
+            y += 24
+            ops.append(text(left + 16, y, "（还有 %d 单未列出）" % (len(aff) - 8), size=11, fill=DIM))
+
+    if not any_aff:
+        y += 32
+        ops.append(text(left, y, "这次插单没挤掉任何在制订单——本周还有富余产能。",
+                        size=14, bold=True, fill=TEAL))
+        y += 24
+        ops.append(text(left, y, "所以 A/B 的代价都是 0，只有拒单在丢毛利。"
+                                 "想看到取舍：把交期收紧，或者把数量加大。", size=12, fill=DIM))
+
+    cm = result.get('cost_model') or {}
+    y += 46
+    ops.append(text(left, y, "成本口径：加班 %.0f 元/分钟 · 已确认单违约 %.0f 元/天 · "
+                             "单只毛利 %.2f 元 · 插单晚交关系成本 %.0f 元/天（可按工厂财务口径改 CostModel）"
+                    % (cm.get('overtime_per_min') or 0, cm.get('penalty_per_day') or 0,
+                       cm.get('margin_per_unit') or 0, cm.get('goodwill_per_day') or 0),
+                    size=11, fill=DIM))
+    return spec(W, y + 34, ops)
+
+
+def chart_for_insert(result):
+    return insert_spec(result)
+
+
 def chart_for_rccp(ratios, names=None, week_label="", red_line=0.85):
     return rccp_spec(ratios, names=names, week_label=week_label, red_line=red_line)
 

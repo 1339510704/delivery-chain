@@ -37,6 +37,13 @@ REQ_HUGE = {"id": "20261100203", "qty": 120000, "due": "2026-11-19",
             "print_type": "water", "flute": "B", "material": "120+120+120",
             "ups": 1, "unfold_mm": 1000, "material_eta": "2026-11-16", "priority": 9}
 
+# 100 万只，瓦线工时远超整周产能（约 1700 分钟），跨天拆也排不进——
+# 这才是真正的「接不住」，用来守住 unschedulable 分支不能按 0 算。
+# 原来的 12 万只在允许跨天之后是排得进的，不能拿它当反例。
+REQ_IMPOSSIBLE = {"id": "20261100204", "qty": 1000000, "due": "2026-11-19",
+                  "print_type": "water", "flute": "B", "material": "120+120+120",
+                  "ups": 1, "unfold_mm": 1000, "material_eta": "2026-11-16", "priority": 9}
+
 
 class TestParetoDominance(unittest.TestCase):
     """Pareto 支配：两个目标都不差，且至少一个好。"""
@@ -104,12 +111,35 @@ class TestInsertScenarios(unittest.TestCase):
         self.assertGreater(c["cost"], 0.0)
 
     def test_unschedulable_insert_is_not_free(self):
-        # 大单在方案 B 排不进 5 天视界，必须按最坏情况算，不能是 0
-        r = self._eval(REQ_HUGE)
+        # 100 万只连整周产能都不够，方案 B 必然排不进，必须按最坏情况算，不能是 0
+        r = self._eval(REQ_IMPOSSIBLE)
         b = next(s for s in r["scenarios"] if s["code"] == "B")
         self.assertTrue(b["details"].get("unschedulable"))
         self.assertGreater(b["cost"], 0.0)
         self.assertGreater(b["slip_days"], 0.0)
+
+    def test_big_insert_is_actually_scheduled(self):
+        # 8 万只的瓦线工时超过单日剩余产能。允许跨天之后它必须真排进去，
+        # 不能被判成「排不进」——老版本就是这里让方案 A 的插单凭空消失的。
+        req = {"id": "20261100205", "qty": 80000, "due": "2026-11-18",
+               "print_type": "water", "flute": "B", "material": "120+120+120",
+               "ups": 2, "unfold_mm": 800, "material_eta": "2026-11-16", "priority": 9}
+        r = self._eval(req)
+        for code in ("A", "B"):
+            s = next(x for x in r["scenarios"] if x["code"] == code)
+            self.assertIsNotNone(s["details"].get("insert_finish"),
+                                 "方案 %s 没把 8 万只的插单排进去" % code)
+
+    def test_plan_a_really_prioritises_insert(self):
+        # 方案 A 的「插单优先」要真生效：排序看交期，插单交期最晚，
+        # 不把它拉到最前就会排到垫底，A 和 B 算出一样的结果。
+        r = self._eval(REQ_TIGHT)
+        a = next(s for s in r["scenarios"] if s["code"] == "A")
+        b = next(s for s in r["scenarios"] if s["code"] == "B")
+        self.assertGreater(len(a["details"]["affected"]), 0,
+                           "方案 A 号称插单优先，却没挤掉任何在制订单")
+        self.assertEqual(len(b["details"]["affected"]), 0,
+                         "方案 B 插单排最后，不该动到在制订单")
 
     def test_pareto_front_is_subset(self):
         r = self._eval(REQ_HUGE)

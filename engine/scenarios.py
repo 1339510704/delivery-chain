@@ -106,7 +106,10 @@ def evaluate(orders: List[Order], resources: Dict[str, Resource],
 
     # 基线：不含插单
     ops0 = build_ops(orders, routing)
-    base_entries, base_usage = schedule_bottlenecks(orders, ops0, resources, week_start, horizon_days)
+    # 基线、方案 A、方案 B 必须用同一套排程器，否则三个数没法比。
+    # 这里统一开 split_ops：插单常常是大单，不让跨天就会把「排得进」误判成「排不进」。
+    base_entries, base_usage = schedule_bottlenecks(orders, ops0, resources, week_start,
+                                                    horizon_days, split_ops=True)
     base_finish = _finish_map(base_entries)
     # 基线各机台的剩余产能，用来判断插单要不要靠加班才排得进去
     spare: Dict[str, float] = {}
@@ -114,9 +117,15 @@ def evaluate(orders: List[Order], resources: Dict[str, Resource],
         spare[code] = sum(float(r.get("remaining") or 0) for r in rows)
 
     # ---- 方案 A：插单优先排，其他订单让位，缺口靠加班补 ----
-    ops_a = build_ops(orders + [insert], routing)
-    a_entries, _ = schedule_bottlenecks(orders + [insert], ops_a, resources,
-                                        week_start, horizon_days)
+    # 调度器排序键是 (已确认?, 交期, -优先级)：交期比优先级权重高。
+    # 插单的交期通常是最晚的那个，直接排进去它一定垫底——只调 priority 没用。
+    # 所以要「优先」就得把它参与排序的交期拉到本周第一天（真实要求日另外记着，
+    # 算推迟天数时仍用 insert.due）。老版本没做这一步，A 和 B 算出一样的结果，
+    # 「插单优先」是句空话。
+    insert_first = Order(**{**insert.__dict__, "due": week_start, "priority": 99})
+    ops_a = build_ops(orders + [insert_first], routing)
+    a_entries, _ = schedule_bottlenecks(orders + [insert_first], ops_a, resources,
+                                        week_start, horizon_days, split_ops=True)
     a_finish = _finish_map(a_entries)
     a_slip_total = 0.0
     a_affected = []
@@ -145,7 +154,9 @@ def evaluate(orders: List[Order], resources: Dict[str, Resource],
     # 已确认订单若仍被推迟，还要赔违约
     a_cost += sum(x["slip_days"] for x in a_affected if x["confirmed"]) * costs.penalty_per_day
     sc_a = Scenario("A", "保交期（插单优先，加班补缺口）", a_slip_total, a_cost,
-                    details={"affected": a_affected, "overtime_min": overtime_min})
+                    details={"affected": a_affected, "overtime_min": overtime_min,
+                             "insert_finish": (a_finish.get(insert.id).isoformat()
+                                               if a_finish.get(insert.id) else None)})
 
     # ---- 方案 B：插单排最后 ----
     # 调度器按 EDD 排序，交期最早的排最前。要把它压到最后，
@@ -154,7 +165,7 @@ def evaluate(orders: List[Order], resources: Dict[str, Resource],
     insert_late = Order(**{**insert.__dict__, "due": far_due, "priority": 0, "status": "new"})
     ops_b = build_ops(orders + [insert_late], routing)
     b_entries, _ = schedule_bottlenecks(orders + [insert_late], ops_b, resources,
-                                        week_start, horizon_days)
+                                        week_start, horizon_days, split_ops=True)
     b_finish = _finish_map(b_entries)
     b_slip_total = 0.0
     b_affected = []

@@ -58,7 +58,7 @@ def create_order(p):
  c.execute('INSERT INTO orders VALUES(?,?,?,?,?,?,?,?,?,?,?)',(oid,p.get('customer','未命名客户'),p.get('product','未指定产品'),int(p.get('qty',0)),p.get('requested_date',''),p.get('promised_date',p.get('requested_date','')),'待评估','中',0.7,p.get('notes',''),now()))
  c.execute('INSERT INTO events(order_id,event,detail,source,created_at) VALUES(?,?,?,?,?)',(oid,'创建订单','通过交付链工作台创建','LOCAL',now())); audit(c,'order.create',oid); c.commit(); c.close(); return oid
 
-def _chart_spec(kind, order_id='', iters=200):
+def _chart_spec(kind, order_id='', iters=200, qty=80000, due=''):
     """把引擎结论变成一张图的绘制指令。
 
     数据口径和工具调用完全一致：同一份 data/*.csv、同一个 engine/。
@@ -78,6 +78,13 @@ def _chart_spec(kind, order_id='', iters=200):
     ops = M.build_ops(orders, routing)
     ws = date(2026, 11, 16)          # 演示基准周，和工具调用一致
     names = {c: r.name for c, r in resources.items()}
+
+    if kind == 'insert':
+        # 插单代价图：把同一张插单按三种方式各真排一遍，画「挤谁、花多少」
+        from engine import scenarios as SC
+        req = {'id': 'INSERT-CHART', 'qty': int(qty), 'due': due or ws.isoformat(),
+               'priority': 9}
+        return C.chart_for_insert(SC.evaluate(orders, resources, routing, ws, req))
 
     if kind == 'rccp':
         target = next((o for o in orders if str(o.id) == str(order_id)), None) or orders[0]
@@ -121,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
    f=WEB/p.split('/static/',1)[1]
    if f.exists(): return self.send(200,f.read_bytes(),'text/css; charset=utf-8' if f.suffix=='.css' else 'application/javascript')
   if p=='/api/health': return self.send(200,{'ok':True,'app':'DeliveryChain','mode':'local-demo','time':now()})
-  if p in ('/api/chart/rccp','/api/chart/gantt'):
+  if p in ('/api/chart/rccp','/api/chart/gantt','/api/chart/insert'):
    # 浏览器直接打开就能看图：/api/chart/rccp?format=svg
    try:
     from app import charts as _C
@@ -129,7 +136,9 @@ class Handler(BaseHTTPRequestHandler):
     import charts as _C
    try:
     spec=_chart_spec(p.rsplit('/',1)[1], order_id=self.qs('order_id',''),
-                     iters=int(self.qs('iters','200')))
+                     iters=int(self.qs('iters','200')),
+                     qty=int(self.qs('qty','80000') or 80000),
+                     due=self.qs('due',''))
     data,mime=_C.render(spec, self.qs('format','svg'), scale=float(self.qs('scale','2')))
     return self.send(200, data, mime)
    except Exception as e:

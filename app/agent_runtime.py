@@ -81,6 +81,10 @@ INTENT_RULES: list[tuple[str, str, tuple[str, ...]]] = [
      ('计划订单', 'plaf', 'PLAF', '计划单')),
     ('explain_confidence', '把握度拆解',
      ('把握度', '为什么只有', '为什么是', '拆开', '原因', '凭什么')),
+    # 插单要排在交期之前：「插单能排吗」里有「能」也有「排」，
+    # 不提前拦截会被判成交期承诺，去跑三档交期，答非所问。
+    ('insert', '插单代价',
+     ('插单', '插一张', '插一个', '急单', '加急单', '临时单')),
     ('delivery_date', '交期承诺',
      # '能交' 单独列出来：口语里问交期几乎都说「下周三能交吗」「这个能交吗」，
      # 老版本只认「哪天能交」，导致 README 和答辩稿里的旗舰问句被判成「整体概览」，
@@ -112,6 +116,41 @@ def _extract_requestid(text: str) -> int:
     return int(m2.group(1)) if m2 else 0
 
 
+def _extract_qty(text: str) -> int:
+    """从话里抠插单数量：「8 万只」「80000 只」「3.5 万个」都能认。"""
+    t = (text or '').replace(',', '').replace('，', '')
+    m = re.search(r'(\d+(?:\.\d+)?)\s*万', t)
+    if m:
+        return int(float(m.group(1)) * 10000)
+    m = re.search(r'(\d{3,7})\s*(?:只|个|箱|件)', t)
+    if m:
+        return int(m.group(1))
+    return 0
+
+
+_WEEKDAY = {'一': 0, '二': 1, '三': 2, '四': 3, '五': 4, '六': 5, '日': 6, '天': 6}
+
+
+def _extract_due(text: str) -> str:
+    """从话里抠要求交期：「下周三」「本周五」「11月18日」都认，认不出返回空串。
+
+    不认的话只能落到默认值，用户说「下周三」而系统按周五算，
+    数字看着对，其实答的不是同一个问题。
+    """
+    from datetime import date as _date, timedelta as _td
+    t = text or ''
+    m = re.search(r'(下周|本周|这周|下周|周|星期)([一二三四五六日天])', t)
+    if m:
+        base = _date(2026, 11, 16)          # 演示基准周，和引擎一致
+        if m.group(1) == '下周':
+            base = base + _td(days=7)
+        return (base + _td(days=_WEEKDAY[m.group(2)])).isoformat()
+    m = re.search(r'(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]', t)
+    if m:
+        return _date(2026, int(m.group(1)), int(m.group(2))).isoformat()
+    return ''
+
+
 # --------------------------------------------------------------------------
 # 规则编排
 # --------------------------------------------------------------------------
@@ -122,6 +161,17 @@ def rule_plan(text: str) -> list[Step]:
     # 走仓库自带的演示订单 + 同一套真算法，mode 标 local_demo 以示区分。
     has_sap = T.sap_configured()
 
+    if intent == 'insert':
+        qty = _extract_qty(text) or 80000
+        due = _extract_due(text)
+        args = {'qty': qty}
+        if due:
+            args['due'] = due
+        return [
+            Step('engine_insert_scenarios', args,
+                 '把这张插单按「保交期 / 降级排队 / 拒单」各真排一遍，'
+                 '算出推迟天数和额外成本，再按 Pareto 支配挑出该摆给用户的方案'),
+        ]
     if intent == 'delivery_date':
         if not has_sap:
             return [
@@ -318,6 +368,37 @@ def execute(steps: list[Step], actor: str = 'agent') -> list[Step]:
 def synthesize(question: str, intent: str, label: str, steps: list[Step]) -> str:
     ok = [s for s in steps if s.ok]
     bad = [s for s in steps if not s.ok]
+
+    if intent == 'insert' and ok:
+        res = ok[0].result or {}
+        ins = res.get('insert') or {}
+        front = res.get('pareto_front') or []
+        rec = res.get('recommended') or {}
+        lines = ['插单 %s 只（要求交期 %s）按三种方式各真排了一遍，代价如下：'
+                 % (ins.get('qty'), ins.get('due')), '']
+        no_aff = True
+        for s in (res.get('scenarios') or []):
+            aff = (s.get('details') or {}).get('affected') or []
+            if aff:
+                no_aff = False
+            lines.append('- 方案 %s %s（%s）：推迟 %.1f 天，额外成本 %s 元，挤掉 %d 单'
+                         % (s.get('code'), s.get('name'),
+                            '前沿' if s.get('code') in front else '被支配',
+                            float(s.get('slip_days') or 0),
+                            format(int(round(float(s.get('cost') or 0))), ','), len(aff)))
+            for a in aff[:5]:
+                lines.append('    %s %s → %s（推迟 %d 天%s）'
+                             % (a.get('order_id'), a.get('old'), a.get('new'),
+                                int(a.get('slip_days') or 0),
+                                '，已确认' if a.get('confirmed') else '，询单'))
+        if rec:
+            lines.append('')
+            lines.append('推荐 %s %s：%s' % (rec.get('code'), rec.get('name'), rec.get('why')))
+        if no_aff:
+            lines.append('')
+            lines.append('注意：这一周还有富余产能，这张插单没挤掉任何在制订单，'
+                         '所以 A/B 的代价都是 0——是现在接得住，不是算法没算。')
+        return '\n'.join(lines)
 
     if intent == 'delivery_date' and ok:
         sched = next((s for s in steps

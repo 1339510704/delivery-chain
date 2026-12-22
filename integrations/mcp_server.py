@@ -90,7 +90,8 @@ TOOLS = [
                 'args': {'type': 'object', 'description': '工具参数，按 list_tools 返回的 schema 传'},
                 'actor': {'type': 'string', 'description': '谁在调，写进审计，默认 mcp'},
                 'chart': {'type': 'boolean',
-                          'description': '设为 true 时额外返回 RCCP 负荷图和甘特图（图片），默认 false'},
+                          'description': '设为 true 时额外返回配图（图片）：插单工具给三方案代价对比图，'
+                                         '其他工具给 RCCP 负荷图和甘特图，默认 false'},
             },
             'required': ['name'],
         },
@@ -216,8 +217,20 @@ def call_tool(a):
     r = _http('POST', '/api/agent/tool',
               {'name': name, 'args': a.get('args') or {}, 'actor': a.get('actor') or 'mcp'})
     if a.get('chart'):
-        imgs = [b for b in (_image_block('/api/chart/rccp'),
-                            _image_block('/api/chart/gantt')) if b]
+        args = a.get('args') or {}
+        if name == 'engine_insert_scenarios':
+            # 插单要回答的是「挤到了谁、花多少钱」，RCCP 和甘特答不了，
+            # 换成三方案对比图。
+            q = []
+            if args.get('qty'):
+                q.append('qty=%s' % int(args['qty']))
+            if args.get('due'):
+                q.append('due=%s' % args['due'])
+            path = '/api/chart/insert' + (('?' + '&'.join(q)) if q else '')
+            imgs = [b for b in (_image_block(path),) if b]
+        else:
+            imgs = [b for b in (_image_block('/api/chart/rccp'),
+                                _image_block('/api/chart/gantt')) if b]
         if imgs:
             r['_images'] = imgs
     return r
