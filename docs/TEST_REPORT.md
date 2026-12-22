@@ -1,11 +1,16 @@
 # 测试报告
 
 > **2026-12-22 最新状态**
-> - 单元测试 `python -m unittest discover -s tests`：**126/126 通过**（2026-12-22 实测，25.2 秒）。
+> - 单元测试 `python -m unittest discover -s tests`：**138/138 通过**（2026-12-22 实测，65.3 秒）。
 >   构成：平台 6 + SAP 连接器 4 + RSI 4 + 任务引擎 8 + 业务执行闭环 12 + Agent 层 28 + OA 连接器 19
 >   + **理论层 24**（`tests/test_theory.py`：蒙特卡洛 17 + 排队论 7）
 >   + **插单三方案 12**（`tests/test_scenarios.py`）
->   + **CP-SAT 下界 9**（`tests/test_cpsat.py`：建模正确性 4 + 与退火对比 5）。
+>   + **CP-SAT 下界 9**（`tests/test_cpsat.py`：建模正确性 4 + 与退火对比 5）
+>   + **图表层 12**（`tests/test_charts.py`：排版不叠字/不出界/不重位 3 + 格式合法 3 + 内容完整 3 + MCP 图片块 3）。
+> - **MCP 返回图片实测**（2026-12-22，stdio 真跑一遍）：`deliverychain_ask` 返回
+>   `content=['text','image']`，`isError=false`，意图 `delivery_date`、2 个工具全成功、
+>   PNG 95,785 字节；`deliverychain_call_tool` 传 `chart=true` 返回 `['text','image','image']`
+>   （RCCP 92,719 字节 + 甘特 93,947 字节）。图走 `app/charts.py` 的 Pillow 后端，不依赖浏览器。
 > - **CP-SAT 最优性验证**（2026-12-22 实测，演示 7 单 / 5 台瓶颈机台）：
 >   perm 模式 CP-SAT 证到最优值 **2136.712**，模拟退火成本 **2136.7** → **gap 0.00%**，
 >   即退火解就是该解空间的全局最优（不是"接近"）。

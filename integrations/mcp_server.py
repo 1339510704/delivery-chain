@@ -15,6 +15,19 @@
 
 模型上下文里始终只有 3 个工具，工具再多也不涨。
 
+图表怎么回
+----------
+MCP 协议支持 image 内容块，所以这里不只回文字：
+  deliverychain_ask        除了答复单，附一张「全过程时间线」图
+  deliverychain_call_tool  传 chart=true 时附 RCCP 负荷图和甘特图
+
+图由工作台的 /api/chart/* 现画（app/charts.py），PNG 走 Pillow，
+不需要额外服务，也不需要 matplotlib。画图失败只会少一张图，
+结论照常返回——绝不因为配图把业务结果弄丢。
+环境变量：
+  DELIVERY_CHART_FORMAT  png（默认，兼容性最好）或 svg
+  DELIVERY_CHART_OFF    设为 1 彻底关掉配图
+
 运行：
   python integrations/mcp_server.py
 环境变量：
@@ -27,6 +40,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import base64
 
 # MCP stdio 协议要求 stdin/stdout 都是 UTF-8。中文 Windows 默认 GBK，
 # 三个流都必须强制切到 UTF-8：stdout 编码错会乱码，stdin 解码错会把中文
@@ -40,6 +54,8 @@ except Exception:
 
 BASE = os.environ.get('DELIVERY_BASE', 'http://127.0.0.1:8765').rstrip('/')
 TIMEOUT = float(os.environ.get('DELIVERY_TIMEOUT', '60'))
+CHART_FORMAT = (os.environ.get('DELIVERY_CHART_FORMAT') or 'png').strip().lower()
+CHART_OFF = os.environ.get('DELIVERY_CHART_OFF', '').strip() in ('1', 'true', 'yes')
 
 TOOLS = [
     {
@@ -47,7 +63,8 @@ TOOLS = [
         'description': (
             '用一句中文问交期，返回可签字的交期答复单：最早/最可能/最晚三档日期、'
             '把握度及其构成、前提条件、数据来源（真实系统还是演示数据），以及'
-            '本次实际调用了哪些工具、按什么顺序。示例：「新叶饮料 8 万只箱子下周三能交吗」'
+            '本次实际调用了哪些工具、按什么顺序，并附一张全过程时间线图。'
+            '示例：「新叶饮料 8 万只箱子下周三能交吗」'
         ),
         'inputSchema': {
             'type': 'object',
@@ -72,6 +89,8 @@ TOOLS = [
                 'name': {'type': 'string', 'description': '工具名，如 local_run_schedule'},
                 'args': {'type': 'object', 'description': '工具参数，按 list_tools 返回的 schema 传'},
                 'actor': {'type': 'string', 'description': '谁在调，写进审计，默认 mcp'},
+                'chart': {'type': 'boolean',
+                          'description': '设为 true 时额外返回 RCCP 负荷图和甘特图（图片），默认 false'},
             },
             'required': ['name'],
         },
@@ -113,6 +132,41 @@ def _http(method, path, payload=None):
         return {'ok': False, 'raw': raw[:2000]}
 
 
+def _http_raw(method, path, payload=None):
+    """取原始字节（图片用），不走 JSON 解析。"""
+    url = BASE + path
+    data = None
+    headers = {'Accept': '*/*'}
+    if payload is not None:
+        data = json.dumps(_clean(payload), ensure_ascii=True).encode('utf-8')
+        headers['Content-Type'] = 'application/json'
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return r.read(), r.headers.get('Content-Type', '')
+
+
+def _image_block(path, payload=None):
+    """取一张图，包成 MCP 的 image 内容块；拿不到就返回 None。
+
+    这里所有的异常都要吞掉：配图是锦上添花，不能因为工作台没升级、
+    或者某个图渲染失败，就让整个工具调用报错——结论比图重要。
+    """
+    if CHART_OFF:
+        return None
+    try:
+        sep = '&' if '?' in path else '?'
+        path = path + sep + 'format=' + CHART_FORMAT
+        method = 'POST' if payload is not None else 'GET'
+        raw, mime = _http_raw(method, path, payload)
+        if not raw or not mime.lower().startswith('image/'):
+            return None
+        return {'type': 'image',
+                'data': base64.b64encode(raw).decode('ascii'),
+                'mimeType': mime.split(';')[0].strip()}
+    except Exception:
+        return None
+
+
 def _offline_hint():
     return (
         '交付链工作台没在运行（%s 连不上）。先启动它再调这个工具：\n'
@@ -141,6 +195,16 @@ def call_ask(a):
     # 附一个可直接点开的界面地址，方便人看甘特图和答复单
     r['ui_url'] = BASE + '/#promise'
     r['source'] = '交付链工作台 ' + BASE
+    # 附一张「全过程时间线」图：问完一次就把 steps 回传，不重新跑一遍 Agent
+    img = _image_block('/api/chart/flow', {
+        'steps': r.get('steps') or [],
+        'question': q,
+        'intent_label': r.get('intent_label') or '',
+        'total_ms': r.get('total_ms') or 0,
+        'format': CHART_FORMAT,
+    })
+    if img:
+        r['_images'] = [img]
     return r
 
 
@@ -148,8 +212,14 @@ def call_tool(a):
     name = a.get('name') or ''
     if not name:
         raise ValueError('name 不能为空')
-    return _http('POST', '/api/agent/tool',
-                 {'name': name, 'args': a.get('args') or {}, 'actor': a.get('actor') or 'mcp'})
+    r = _http('POST', '/api/agent/tool',
+              {'name': name, 'args': a.get('args') or {}, 'actor': a.get('actor') or 'mcp'})
+    if a.get('chart'):
+        imgs = [b for b in (_image_block('/api/chart/rccp'),
+                            _image_block('/api/chart/gantt')) if b]
+        if imgs:
+            r['_images'] = imgs
+    return r
 
 
 def list_tools():
@@ -200,8 +270,13 @@ def main():
                 if h is None:
                     raise ValueError('unknown tool: %s' % name)
                 out = h(args)
-                r = {'content': [{'type': 'text', 'text': json.dumps(out, ensure_ascii=False)}],
-                     'isError': not bool(out.get('ok', True))}
+                images = out.pop('_images', None) or []
+                # isError 只表示「这次调用本身没成功」：连不上工作台、抛异常、工具不存在。
+                # 业务结论不理想（SAP 没配、Agent 降级到演示数据）不是调用失败——
+                # 那是有效答复，标成错误会让客户端把结论和配图一起当成失败吞掉。
+                # 业务层面的成败仍然写在文本里的 ok / error 字段，模型看得到。
+                r = {'content': [{'type': 'text', 'text': json.dumps(out, ensure_ascii=False)}] + images,
+                     'isError': bool(out.get('error'))}
             else:
                 raise ValueError('method not supported: %s' % method)
 

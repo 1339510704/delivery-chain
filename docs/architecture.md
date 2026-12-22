@@ -37,8 +37,9 @@ REST API：
 - SAP 真数据与真排程：`GET /api/sap/status`、`GET /api/sap/orders`（销售订单，仅ATP）、`GET /api/sap/production`（生产订单/计划订单/净需求）、`POST /api/sap/schedule`（真排程 → 三档交期）。
 - RSI 经验闭环：`GET /api/rsi`、`POST /api/rsi/detect`、`POST /api/rsi/approve`、`POST /api/rsi/rollback`。
 - openJiuwen：`GET /api/ojw/status`、`POST /api/ojw/probe`、`POST /api/ojw/memory`。
+- 图表与可视化（2026-12-22 加）：`GET /api/chart/rccp`、`GET /api/chart/gantt`（均可加 `format=svg|png`）、`POST /api/chart/flow`（吃 `/api/agent/run` 返回的 steps，不重跑 Agent）、`GET /viz`（全过程可视化页）。
 
-MCP工具见`integrations/mcp_server.py`。
+MCP工具见`integrations/mcp_server.py`。MCP 不只回文字：`deliverychain_ask` 附全过程时间线图，`deliverychain_call_tool` 传 `chart=true` 附 RCCP 负荷图和甘特图，走 MCP 协议的 image 内容块（PNG，`app/charts.py` 用 Pillow 现画，不依赖浏览器）。
 
 ## 8. openJiuwen使用位置
 JiuwenSwarm为Agent运行入口，MCP为交付链业务能力边界。通过stdio MCP Server向Swarm提供交期评估、能力目录查询和健康检查；`app/ojw_bridge.py` 负责真实 SDK 桥接。具体版本安装与模型配置依赖官方发行版。当前状态：agent-core、agent-memory、JiuwenSwarm、agent-protocol 4 项 real_sdk，agent-gateway、SkillHub 2 项本机降级（2026-12-18 实测，详见 `docs/OPENJIWEN_STATUS.md`）；不宣称全部嵌入，也未完成 JiuwenSwarm 渠道端到端联调。

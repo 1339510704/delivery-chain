@@ -77,7 +77,11 @@ class TestIntent(unittest.TestCase):
         self.assertEqual(intent, 'system_status')
 
     def test_delivery_date(self):
-        for q in ('400000227273 这张单哪天能交', '能不能接这张单', '帮我排产'):
+        for q in ('400000227273 这张单哪天能交', '能不能接这张单', '帮我排产',
+                  # 答辩稿和 README 里的旗舰问句，必须能识别成交期
+                  '新叶饮料 8 万只箱子下周三能交吗',
+                  '这个 3 万只的下周五能交吗',
+                  '12 万只来得及吗'):
             self.assertEqual(A.detect_intent(q)[0], 'delivery_date', q)
 
     def test_material(self):

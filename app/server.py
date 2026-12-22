@@ -58,6 +58,49 @@ def create_order(p):
  c.execute('INSERT INTO orders VALUES(?,?,?,?,?,?,?,?,?,?,?)',(oid,p.get('customer','未命名客户'),p.get('product','未指定产品'),int(p.get('qty',0)),p.get('requested_date',''),p.get('promised_date',p.get('requested_date','')),'待评估','中',0.7,p.get('notes',''),now()))
  c.execute('INSERT INTO events(order_id,event,detail,source,created_at) VALUES(?,?,?,?,?)',(oid,'创建订单','通过交付链工作台创建','LOCAL',now())); audit(c,'order.create',oid); c.commit(); c.close(); return oid
 
+def _chart_spec(kind, order_id='', iters=200):
+    """把引擎结论变成一张图的绘制指令。
+
+    数据口径和工具调用完全一致：同一份 data/*.csv、同一个 engine/。
+    图本身在 charts.py 里画，这里只负责喂数据。
+    """
+    from datetime import date
+    from engine import model as M, rough, optimizer
+    try:
+        from app import charts as C
+    except Exception:
+        import charts as C
+
+    data = ROOT/'data'
+    orders = M.load_orders(str(data/'orders.csv'))
+    resources = M.load_resources(str(data/'resources.csv'))
+    routing = M.load_routing(str(data/'routing.csv'))
+    ops = M.build_ops(orders, routing)
+    ws = date(2026, 11, 16)          # 演示基准周，和工具调用一致
+    names = {c: r.name for c, r in resources.items()}
+
+    if kind == 'rccp':
+        target = next((o for o in orders if str(o.id) == str(order_id)), None) or orders[0]
+        window, ratios = rough.feasible_window(target, orders, ops, resources, ws)
+        return C.chart_for_rccp(
+            ratios, names=names,
+            week_label='%s 那一周　目标单 %s（%s，%s 只）'
+                       % (window.isoformat(), target.id, target.customer, target.qty))
+
+    if kind == 'gantt':
+        opt = optimizer.optimize(orders, ops, resources, ws,
+                                 horizon_days=10, iters=int(iters), routing=routing)
+        mt = opt['metrics']
+        nb = sum(1 for r in resources.values() if r.bottleneck)
+        return C.chart_for_gantt(
+            opt['machines'], week_start=ws,
+            subtitle='%d 张单 / %d 台瓶颈机台　成本 %s　换型 %d 分钟　准时率 %.0f%%'
+                     % (mt['orders_scheduled'], nb, mt['cost'],
+                        mt['setup_minutes'], mt['on_time_rate'] * 100))
+
+    raise ValueError('unknown chart: %s' % kind)
+
+
 class Handler(BaseHTTPRequestHandler):
  def log_message(self,*a): pass
  def send(self,code,obj,ctype='application/json; charset=utf-8'):
@@ -73,10 +116,24 @@ class Handler(BaseHTTPRequestHandler):
   p=self.path.split('?')[0]
   if p=='/favicon.ico': return self.send(204,b'')
   if p=='/' or p=='/index.html': return self.send(200,(WEB/'index.html').read_bytes(),'text/html; charset=utf-8')
+  if p in ('/viz','/viz.html'): return self.send(200,(WEB/'viz.html').read_bytes(),'text/html; charset=utf-8')
   if p.startswith('/static/'): 
    f=WEB/p.split('/static/',1)[1]
    if f.exists(): return self.send(200,f.read_bytes(),'text/css; charset=utf-8' if f.suffix=='.css' else 'application/javascript')
   if p=='/api/health': return self.send(200,{'ok':True,'app':'DeliveryChain','mode':'local-demo','time':now()})
+  if p in ('/api/chart/rccp','/api/chart/gantt'):
+   # 浏览器直接打开就能看图：/api/chart/rccp?format=svg
+   try:
+    from app import charts as _C
+   except Exception:
+    import charts as _C
+   try:
+    spec=_chart_spec(p.rsplit('/',1)[1], order_id=self.qs('order_id',''),
+                     iters=int(self.qs('iters','200')))
+    data,mime=_C.render(spec, self.qs('format','svg'), scale=float(self.qs('scale','2')))
+    return self.send(200, data, mime)
+   except Exception as e:
+    return self.send(500, {'ok':False,'error':'%s: %s'%(type(e).__name__,e)})
   if p=='/api/orders':
    c=db(); rows=[dict(x) for x in c.execute('select * from orders order by created_at desc')]; c.close(); return self.send(200,rows)
   if p.startswith('/api/orders/'):
@@ -283,6 +340,21 @@ class Handler(BaseHTTPRequestHandler):
     req=urllib.request.Request(base+'/chat/completions',data=json.dumps(payload).encode(),headers={'Content-Type':'application/json','Authorization':'Bearer '+key})
     with urllib.request.urlopen(req,timeout=45) as r: data=json.loads(r.read()); return self.send(200,{'reply':data['choices'][0]['message']['content']})
    except Exception as e:return self.send(502,{'error':'模型调用失败：'+str(e)})
+  if p=='/api/chart/flow':
+   # 输入就是 /api/agent/run 的返回，不重新跑一遍 Agent：
+   # MCP 那边问完一次把 steps 回传过来，图和数据一定对得上，也不会有并发抢状态的问题。
+   try:
+    from app import charts as _C
+   except Exception:
+    import charts as _C
+   try:
+    spec=_C.chart_for_flow(x.get('steps') or [], question=x.get('question',''),
+                           intent_label=x.get('intent_label',''),
+                           total_ms=x.get('total_ms') or 0)
+    data,mime=_C.render(spec, x.get('format','png'), scale=float(x.get('scale',2)))
+    return self.send(200, data, mime)
+   except Exception as e:
+    return self.send(500, {'ok':False,'error':'%s: %s'%(type(e).__name__,e)})
   if p=='/api/closure/plan':
    try:
     import business_closure as BC

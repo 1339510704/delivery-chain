@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全过程可视化 · 交付链</title>
+<style>
+  :root{
+    --bg:#0A1220; --surface:#111C2E; --surface2:#16233A; --line:#22304A;
+    --text:#F3F7FB; --muted:#A8BACD; --dim:#7C8FA6;
+    --amber:#E8A33D; --teal:#46C9B4; --red:#E4675F;
+    --font:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.7}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 28px 72px}
+  header{display:flex;align-items:baseline;justify-content:space-between;
+         border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:8px}
+  h1{font-size:24px;margin:0;letter-spacing:-.01em}
+  .sub{font-size:13px;color:var(--dim)}
+  section{padding:34px 0 0}
+  .head{display:flex;align-items:baseline;gap:12px;margin-bottom:6px}
+  .no{font-size:12px;color:var(--dim);letter-spacing:.1em}
+  h2{font-size:18px;margin:0;font-weight:600}
+  .desc{font-size:14px;color:var(--muted);margin:0 0 16px;max-width:44em}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;overflow:hidden}
+  .card img{display:block;width:100%;height:auto;border-radius:8px}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  input[type=text]{flex:1;min-width:260px;background:var(--surface2);border:1px solid var(--line);
+    border-radius:8px;color:var(--text);font-family:var(--font);font-size:14px;padding:10px 12px}
+  input[type=text]:focus{outline:none;border-color:var(--amber)}
+  button{background:var(--amber);color:#06121E;border:0;border-radius:8px;
+    font-family:var(--font);font-size:14px;font-weight:600;padding:10px 18px;cursor:pointer}
+  button:disabled{opacity:.5;cursor:default}
+  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  .hint{font-size:13px;color:var(--dim);margin-top:10px}
+  .hint b{color:var(--muted)}
+  .err{color:var(--red);font-size:13px;margin-top:10px}
+  footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px;font-size:13px;color:var(--dim)}
+  code{background:#060C16;border:1px solid var(--line);border-radius:5px;padding:2px 6px;font-size:12px;color:var(--muted)}
+
+  /* 窄屏：标题和副标题并排会把标题挤断行，改成上下排 */
+  @media (max-width:560px){
+    .wrap{padding:20px 18px 56px}
+    header{flex-direction:column;align-items:flex-start;gap:2px}
+    h1{font-size:20px;white-space:nowrap}
+    h2{font-size:16px}
+    .card{padding:8px;overflow-x:auto}
+    /* 图是按 1000 宽画的，压到手机宽度字会小到看不清：宁可横着滑 */
+    .card img{min-width:760px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>全过程可视化</h1>
+    <span class="sub">数据来自同一套 engine/　·　不是示意图</span>
+  </header>
+
+  <section>
+    <div class="head"><span class="no">01</span><h2>粗排：这一周瓶颈吃不吃得下</h2></div>
+    <p class="desc">按瓶颈机台的周能力算负荷率。红线 85% 来自排队论——负荷越接近满，等待时间不是线性涨而是爆炸式涨。</p>
+    <div class="card"><img id="rccp" alt="RCCP 负荷图"></div>
+    <div class="bar">
+      <button class="ghost" data-kind="rccp">重新取一次</button>
+      <span class="hint">接口：<code>/api/chart/rccp?format=svg</code></span>
+    </div>
+  </section>
+
+  <section>
+    <div class="head"><span class="no">02</span><h2>细排：工序级有限产能排程</h2></div>
+    <p class="desc">每台机台一行，工序块按时间排开，深色段是换型。同一套 engine/optimizer.py：工序级有限产能 + 模拟退火。</p>
+    <div class="card"><img id="gantt" alt="甘特图"></div>
+    <div class="bar">
+      <button class="ghost" data-kind="gantt">重跑一次</button>
+      <span class="hint">接口：<code>/api/chart/gantt?format=svg</code></span>
+    </div>
+  </section>
+
+  <section>
+    <div class="head"><span class="no">03</span><h2>全过程：从一句话到一张答复单</h2></div>
+    <p class="desc">下面这张图是 Agent 真实的调用链——它自己决定调哪几个工具、按什么顺序、每步花了多久。换一句问，图跟着变。</p>
+    <div class="card"><img id="flow" alt="Agent 全过程时间线"></div>
+    <div class="bar">
+      <input type="text" id="q" value="新叶饮料 8 万只箱子下周三能交吗"
+             placeholder="用一句中文问交期，比如：12 万只 11-19 能交吗">
+      <button id="ask">问一句，看图</button>
+    </div>
+    <div class="hint" id="flowhint">点「问一句」会真跑一遍 Agent，然后把它的调用链画出来。</div>
+    <div class="err" id="flowerr"></div>
+  </section>
+
+  <footer>
+    图和界面用的是同一份数据：<code>data/*.csv</code> + <code>engine/</code>。<br>
+    MCP 里也能拿到同样的图——<code>deliverychain_ask</code> 自动附全过程图，
+    <code>deliverychain_call_tool</code> 传 <code>chart=true</code> 附 RCCP 和甘特图。
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+  // 直接从文件打开时没有服务，退回本机默认端口
+  var BASE = location.protocol === "file:" ? "http://127.0.0.1:8765" : location.origin;
+
+  function loadImg(kind) {
+    var img = document.getElementById(kind);
+    var url = BASE + "/api/chart/" + kind + "?format=svg&t=" + Date.now();
+    img.src = url;
+  }
+
+  function showFlow(blob) {
+    var img = document.getElementById("flow");
+    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+    var u = URL.createObjectURL(blob);
+    img.dataset.url = u;
+    img.src = u;
+  }
+
+  var ask = document.getElementById("ask");
+  var hint = document.getElementById("flowhint");
+  var errBox = document.getElementById("flowerr");
+
+  function runAsk() {
+    var q = document.getElementById("q").value.trim();
+    if (!q) { return; }
+    ask.disabled = true;
+    errBox.textContent = "";
+    hint.textContent = "正在真跑一遍 Agent…";
+    var t0 = Date.now();
+
+    fetch(BASE + "/api/agent/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: q, actor: "viz" })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (run) {
+        return fetch(BASE + "/api/chart/flow", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            steps: run.steps || [],
+            question: run.question || q,
+            intent_label: run.intent_label || "",
+            total_ms: run.total_ms || 0,
+            format: "svg"
+          })
+        }).then(function (r) { return r.blob(); }).then(showFlow).then(function () {
+          var n = (run.steps || []).length;
+          var ok = (run.steps || []).filter(function (s) { return s.ok; }).length;
+          hint.textContent = "识别意图：" + (run.intent_label || "-")
+            + "　·　调了 " + n + " 个工具，成功 " + ok + " 个"
+            + "　·　总耗时 " + Math.round(run.total_ms || 0) + " 毫秒"
+            + "（含取图 " + (Date.now() - t0) + " 毫秒）";
+        });
+      })
+      .catch(function (e) {
+        errBox.textContent = "跑失败：" + e.message + "。工作台是不是没起来？";
+        hint.textContent = "";
+      })
+      .then(function () { ask.disabled = false; });
+  }
+
+  ask.addEventListener("click", runAsk);
+
+  Array.prototype.forEach.call(document.querySelectorAll("button[data-kind]"), function (b) {
+    b.addEventListener("click", function () { loadImg(b.getAttribute("data-kind")); });
+  });
+
+  loadImg("rccp");
+  loadImg("gantt");
+  // 打开页面就先把默认问题真跑一遍，免得流程图那块是空的
+  runAsk();
+})();
+</script>
+</body>
+</html>
