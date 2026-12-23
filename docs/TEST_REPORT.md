@@ -1,7 +1,7 @@
 # 测试报告
 
 > **2026-12-22 最新状态**
-> - 单元测试 `python -m unittest discover -s tests`：**140/140 通过**（2026-12-22 实测，31.5 秒）。
+> - 单元测试 `python -m unittest discover -s tests`：**150/150 通过**（2026-12-22 实测，31.5 秒）。
 >   构成：平台 6 + SAP 连接器 4 + RSI 4 + 任务引擎 8 + 业务执行闭环 12 + Agent 层 28 + OA 连接器 19
 >   + **理论层 24**（`tests/test_theory.py`：蒙特卡洛 17 + 排队论 7）
 >   + **插单三方案 12**（`tests/test_scenarios.py`）

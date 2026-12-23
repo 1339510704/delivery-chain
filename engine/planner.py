@@ -18,7 +18,9 @@ def plan_for_order(o: Any, active_rules: Optional[List[str]] = None) -> Dict[str
     add("总管", "接单，按订单特征动态规划执行链")
     add("接单", "校验字段完整性、识别急单/新客户")
 
-    is_new = "新客户" in (o.customer or "")
+    # 新客户：读数据里的 customer_type（旧实现判断客户名含「新客户」三字，
+    # 演示数据里永远不命中，商务审批只能靠大单兜底）
+    is_new = bool(getattr(o, "is_new_customer", False)) or "新客户" in (o.customer or "")
     big_order = (o.qty or 0) >= 100000
     if is_new or big_order:
         why = []
@@ -40,7 +42,7 @@ def plan_for_order(o: Any, active_rules: Optional[List[str]] = None) -> Dict[str
     if eta and eta > o.due:
         material_risk = True
         reason = f"原纸预计 {eta.isoformat()} 到货，晚于客户交期"
-    elif "+" in (o.material or ""):
+    elif getattr(o, "is_substitute_material", False):
         material_risk = True
         reason = "使用替代料，需确认替代方案与损耗率"
     if material_risk:

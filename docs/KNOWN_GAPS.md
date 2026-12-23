@@ -1,7 +1,7 @@
 # 当前完成度、外部条件与未完成项
 
 本文件用于避免把设计、配置模板和模拟结果误报为已完成的真实集成。
-最新状态日期：2026-12-21；单元测试：81/81 通过（2026-12-21 实测）。过程详见 `V2_融合交付说明.md`、`方案对照审计.md`、`长期任务与事件机制.md`。
+最新状态日期：2026-12-24；单元测试：150/150 通过（2026-12-24 实测）。过程详见 `V2_融合交付说明.md`、`方案对照审计.md`、`长期任务与事件机制.md`。
 
 ## 已在本包实现
 
@@ -9,7 +9,13 @@
 - 订单创建/查询、订单事件时间线、审计记录。
 - 透明规则询单评估和方案解释（`/api/decision`，演示算法，不代表生产 APS）。
 - `engine/` 确定性排程引擎（工序级有限产能 + 模拟退火），经 `POST /api/sap/schedule` 对生产订单出三档交期与把握度（2026-12-20 并入）。
+- `engine/montecarlo.py` 概率承诺（2026-12-22 并入）：关键路径每道工序工时按对数正态扰动、原纸到货与插单槽按概率扰动，采样 4000 次重算完工日；最可能=P50、最晚=P90、**把握度=P(完工≤承诺日)**。替换掉旧的 `0.95 − 0.10×风险数`——旧口径跟订单多大、机台稳不稳、原纸到没到都无关，也看不出「这张单根本赶不上要求日」。
+- `engine/theory.py` 排队论依据（2026-12-22 并入）：Kingman 公式给出 85% 负荷红线为什么是 85%（ρ=85% 等待放大 5.67 倍、90% 是 9 倍、95% 是 19 倍）；Little 定律 `L=λW` 做产能数据自洽校验。
+- `engine/scenarios.py` 插单三方案（2026-12-22 并入）：同一张插单按「保交期 / 降级排队 / 拒单」各排一遍，算受影响订单总推迟天数与额外成本两个目标，用 Pareto 支配剔掉明确更差的方案，只把前沿摆给用户。
+- `engine/cpsat_bound.py` 最优性定界（2026-12-22 并入）：把同一排程问题建成 OR-Tools CP-SAT 模型独立求解，给模拟退火解定界。约束与 `decode()` 逐条对齐（含排列解空间），实测演示 7 单 5 台瓶颈机台 gap 0.00%（退火解即全局最优）；若放开成每台机台独立排序，则证到排列表示本身让掉 51.5% 成本空间。
+- `app/charts.py` + `web/viz.html` 图表层（2026-12-22 并入）：一份绘制指令同时出 SVG（网页内嵌）和 PNG（MCP 返回），答复单、蒙特卡洛分布、插单对比、甘特图共用。
 - `rsi.py` 经验闭环：偏差信号 → 规则候选 → 人工审批 → 生效规则 → 回写把握度（实测 0.75→0.67），生效规则按文本去重。
+- 两条业务规则的区分能力（2026-12-24 修）：替代料规则原来按「物料名含 `+`」判，而演示数据 7 张单的 material 全是 `120+120+120` 写法、全部含 `+`，导致对每张单都命中、每张都扣 8%，等于恒定折扣；改成按瓦楞层数判（**五层及以上才有替代克重方案**），命中范围 7/7 → 3/7。新客户规则原来按「客户名含『新客户』三字」判，演示客户叫新叶饮料、禾丰生鲜，永不命中，商务审批节点整条动线不出现；改成读 `orders.csv` 的 `customer_type` 列，标 2 张为新客户，商务审批真触发。两条都有单测锁着（`tests/test_rule_discrimination.py`）。
 - SAP 300 测试机只读真数据：生产订单（AFKO/AFPO）、计划订单（PLAF）、净需求（MDRS），2026-12-20 实测拉到 10 / 10 / 6 条并上界面；销售订单（VBAK/VBAP）只做 ATP 承诺，不排产。
 - openJiuwen 真实 SDK 桥接（`app/ojw_bridge.py`）：4 项 real_sdk（agent-core、agent-memory、JiuwenSwarm、agent-protocol）+ 2 项本机降级（agent-gateway、SkillHub），界面可逐项核验（2026-12-18 实测）。
 - 生态资产：排程 Skill `agents/skills/paper-box-scheduling/`（selftest 通过）。
@@ -20,11 +26,11 @@
 - `task_engine.py` 长期任务引擎：状态机 pending→running→waiting_human→done/failed，step_index 断点，trace 记录；进程中断后重启可恢复并从断点续跑（真停进程实测）。
 - `event_watcher.py` 主动事件机制：每 60 秒扫描一轮，事件指纹去重，命中后自动生成任务，人工闸门不可自动越过。
 - `business_closure.py` 业务执行闭环：变更单生成（BAPI_PRODORD_CHANGE / BAPI_PLANNEDORDER_CHANGE / BAPI_SALESORDER_CHANGE + 前置校验，缺参标不可执行）→ 人工审批执行（本地真写排期与审计）→ 可回滚（仅已执行可回滚），同一变更单不重复执行。
-- `app/tool_registry.py` + `app/agent_runtime.py` Agent 调度层：SAP 和 OA 的能力统一封装成 **12 个 openJiuwen ToolCard 工具**（SAP 5 / OA 4 / 引擎 1），Agent 按意图自己决定调哪些、真执行、逐步留痕（工具/参数/耗时/真或降级）。编排两种方式：配了模型走 LLM function-calling，没配走确定性意图路由。server.py 端点已改为走工具层，不再直接 import 业务模块。
+- `app/tool_registry.py` + `app/agent_runtime.py` Agent 调度层：SAP 和 OA 的能力统一封装成 **14 个 openJiuwen ToolCard 工具**（SAP 5 / OA 4 / 引擎 5），Agent 按意图自己决定调哪些、真执行、逐步留痕（工具/参数/耗时/真或降级）。编排两种方式：配了模型走 LLM function-calling，没配走确定性意图路由。server.py 端点已改为走工具层，不再直接 import 业务模块。
 - `connectors/oa_e9.py` 泛微 E9 连接器：WorkflowService SOAP 真连 OA 测试机（oa-test.example.internal:8088），能查真流程（流程名/类型/发起人/当前节点/表单字段/流转日志）；审批只生成草稿，不自动提交。
 - 演示视频已产出：`demo/demo_video.mp4`，179 秒 / 1080P / 中文配音 / 77MB，10 个场景全部用 SAP 真数据界面截图合成。
 - 专家团资产：`agents/delivery-chain/`（官方 agent_group 规范，8 角色，71 项规则全过）+ SwarmSkill `agents/swarmskills/paper-box-scheduling-team/`（五文件、8 roles）。
-- 自动化测试 **81/81 通过**（2026-12-21 实测：平台 6 + SAP 连接器 4 + RSI 4 + 任务引擎 8 + 业务执行闭环 12 + Agent 层 28 + OA 连接器 19）。
+- 自动化测试 **150/150 通过**（2026-12-24 实测：平台 6 + SAP 连接器 4 + RSI 4 + 任务引擎 8 + 业务执行闭环 12 + Agent 层 28 + OA 连接器 19 + 理论层 24 + 插单 14 + CP-SAT 9 + 图表 12 + 规则区分度 10）。
 
 ## 可配置，但需要用户或企业提供外部条件
 

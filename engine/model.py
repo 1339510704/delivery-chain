@@ -49,6 +49,30 @@ class Order:
     priority: int
     status: str                 # confirmed / new
     material_eta: Optional[date] = None
+    customer_type: str = "regular"   # new=新客户（需核账期与折扣权限）/ regular=老客户
+
+    @property
+    def is_new_customer(self) -> bool:
+        """新客户判定：以数据里的 customer_type 为准。
+
+        旧实现是「客户名里含『新客户』三个字」，演示数据里客户叫新叶饮料、
+        禾丰生鲜，永远不含这三个字，所以这条规则从来没命中过，商务审批节点
+        只能靠「数量 ≥10 万只」的大单兜底才出现。
+        """
+        return self.customer_type == "new"
+
+    @property
+    def is_substitute_material(self) -> bool:
+        """替代料场景：五层及以上瓦楞（段数 ≥5）才存在替代克重方案。
+
+        旧实现是「material 里含 +」，而演示数据所有订单的 material 都是
+        120+120+120 这种写法、全部含 +，结果这条规则对每张单都命中、
+        每张都扣 8%，等于一个对所有订单恒定的折扣，没有区分能力。
+        三层（面纸+芯纸+里纸）没有替代空间，五层（多两层芯纸）才有。
+        """
+        if not self.material:
+            return False
+        return len(self.material.split("+")) >= 5
 
     @property
     def meters(self) -> float:
@@ -135,6 +159,7 @@ def load_orders(path: str) -> List[Order]:
                 priority=int(row["priority"]),
                 status=row["status"].strip(),
                 material_eta=_d(row.get("material_eta")),
+                customer_type=(row.get("customer_type") or "regular").strip(),
             ))
     return out
 

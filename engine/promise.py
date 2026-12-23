@@ -71,8 +71,8 @@ def build_promise(order: Order, entries: List[ScheduleEntry],
         if rule in seen_rules:
             continue
         seen_rules.add(rule)
-        # 替代料场景：订单使用多层瓦楞原纸（B/C楞均存在替代克重方案）
-        is_substitute_scenario = bool(order.material) and "+" in order.material
+        # 替代料场景：五层及以上瓦楞才有替代克重方案（见 Order.is_substitute_material）
+        is_substitute_scenario = bool(getattr(order, "is_substitute_material", False))
         if "替代料" in rule and "8%" in rule and is_substitute_scenario:
             confidence = max(0.55, confidence - 0.08)
             rule_notes.append(f"RSI规则生效：{rule}（把握度 -8%）")
