@@ -34,23 +34,32 @@ OFFICIAL = [
     'docs/deployment.md',
     'docs/technical_solution.md',
     'ecosystem/ecosystem_report.md',
-    'presentation/defense_v2.pptx',
+    'presentation/defense.pptx',
     'demo/demo_video.mp4',
 ]
 
 STALE_PATTERNS = [
-    (r'57/57', '57/57（应为 81）'),
-    (r'79 个用例', '79 个用例（应为 81）'),
-    (r'79/79', '79/79（应为 81）'),
-    (r'10 个工具', '10 个工具（应为 12）'),
-    (r'10 个 openJiuwen', '10 个 openJiuwen（应为 12）'),
-    (r'共 10 个 ToolCard', '共 10 个 ToolCard（应为 12）'),
-    (r'引擎 1 个：', '引擎 1 个（应为 3 个）'),
-    (r'57 个用例', '57 个用例（应为 81）'),
-    (r'76/76', '76/76（应为 81）'),
-    (r'34/34', '34/34（应为 81）'),
+    (r'57/57', '57/57（应为 150）'),
+    (r'79 个用例', '79 个用例（应为 150）'),
+    (r'79/79', '79/79（应为 150）'),
+    (r'76/76', '76/76（应为 150）'),
+    (r'34/34', '34/34（应为 150）'),
+    (r'81/81', '81/81（应为 150）'),
+    (r'117/117', '117/117（应为 150）'),
+    (r'138/138', '138/138（应为 150）'),
+    (r'140/140', '140/140（应为 150）'),
+    (r'140 个用例', '140 个用例（应为 150）'),
+    (r'10 个工具', '10 个工具（应为 14）'),
+    (r'12 个工具', '12 个工具（应为 14）'),
+    (r'10 个 openJiuwen', '10 个 openJiuwen（应为 14）'),
+    (r'12 个 openJiuwen', '12 个 openJiuwen（应为 14）'),
+    (r'共 10 个 ToolCard', '共 10 个 ToolCard（应为 14）'),
+    (r'共 12 个 ToolCard', '共 12 个 ToolCard（应为 14）'),
+    (r'引擎 1 个：', '引擎 1 个（应为 5 个）'),
+    (r'引擎 3 个：', '引擎 3 个（应为 5 个）'),
     (r'10 视图', '10 视图（应为 11）'),
-    (r'16 页', '16 页（应为 17）'),
+    (r'共 16 页', '共 16 页（应为 18）'),
+    (r'共 17 页', '共 17 页（应为 18）'),
 ]
 
 
@@ -170,7 +179,7 @@ def main() -> int:
 
     # 3 PPT
     print('\n[3] 答辩 PPT')
-    pptx = SUB / 'presentation/defense_v2.pptx'
+    pptx = SUB / 'presentation/defense.pptx'
     if pptx.is_file():
         try:
             from pptx import Presentation
@@ -186,7 +195,7 @@ def main() -> int:
         except ImportError:
             ok('存在（当前 Python 无 python-pptx，跳过页数检查）')
     else:
-        bad('缺 presentation/defense_v2.pptx', problems)
+        bad('缺 presentation/defense.pptx', problems)
 
     # 4 测试数
     print('\n[4] 测试数字')
@@ -212,12 +221,12 @@ def main() -> int:
     else:
         ok(f'issue 份数一致（{len(issues)}）')
 
+    # 可粘贴文本是可选项：issue_draft_*.md 本身就是可直接复制的完整正文，
+    # 有 ecosystem/issues/ 就一并校验，没有不扣分（README 没承诺这个目录）。
     pr_dir = SUB / 'ecosystem/issues'
     pastes = sorted(pr_dir.glob('[0-9]*.md')) if pr_dir.is_dir() else []
-    print(f'       可粘贴文本 {len(pastes)} 份')
-    if len(pastes) != len(issues):
-        bad(f'可粘贴文本 {len(pastes)} 份，与 issue 草案 {len(issues)} 份不匹配', problems)
-    else:
+    if pastes:
+        print(f'       可粘贴文本 {len(pastes)} 份')
         # 标题行不能带 **（GitHub 的 Title 框会原样显示星号）
         dirty = []
         for f in pastes:
@@ -230,6 +239,8 @@ def main() -> int:
             bad('; '.join(dirty), problems)
         else:
             ok(f'可粘贴文本 {len(pastes)} 份，标题格式正确')
+    else:
+        ok('无独立可粘贴目录（issue_draft_*.md 本身即可直接复制）')
 
     patch = SUB / 'ecosystem/pr/0001-agent-group-skip-diagnostics.patch'
     if patch.is_file():
