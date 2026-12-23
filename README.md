@@ -31,6 +31,7 @@
 - 生态资产：排程 Skill `agents/skills/paper-box-scheduling/`（selftest 通过）。
 - MCP stdio Server：问交期、直调工具、工具目录；**回的不只是文字，还带图**——问交期附全过程时间线，直调工具传 `chart=true` 附 RCCP 负荷图和甘特图，插单工具附三方案代价对比图（挤了谁、花多少、前沿在哪）（图片内容块，PNG 由 `app/charts.py` 用 Pillow 现画，不依赖浏览器和 matplotlib）。
 - 全过程可视化页：`http://127.0.0.1:8765/viz`，一屏看完粗排负荷 → 工序级甘特 → Agent 真实调用链，换一句问句图跟着变。
+- 图也长在业务页里：「交期决策引擎」页内嵌三张真图（粗排负荷 vs 85% 红线 / 工序甘特 / 插单三方案 Pareto 对比，插单可现场填数量试算），「Agent 调度」页跑完自动画全过程时间线。工作台支持 `?p=decision` 直接跳页。
 - OpenAI 兼容模型 API 配置入口；飞书自定义机器人 Webhook 测试入口。
 - Mock 连接器与 REST/OData、SAP RFC、只读 SQL、CSV 接入适配器/配置模板。
 
